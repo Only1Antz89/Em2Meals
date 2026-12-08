@@ -67,7 +67,8 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
-    if (!(await owner())) return errorResponse(Error("Owner access required"), 403);
+    const user = await owner();
+    if (!user) return errorResponse(Error("Owner access required"), 403);
     sameOrigin(req);
     const payload = z
       .object({
@@ -76,6 +77,8 @@ export async function POST(req: Request) {
         variant: z.string().max(500),
       })
       .parse(await jsonBody(req));
+    if (payload.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     await rateLimit(req, "recipe-assistant", 30);
     const { state } = await loadState(payload.mode);
     const records = {

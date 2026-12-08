@@ -13,7 +13,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open the URL printed by the server. `/admin` enters owner sign-in. `?mode=sample` selects an isolated, persistent sample workspace; live data starts empty. Public enquiries are never imported into sample records. Sample email sending is disabled.
+Open the URL printed by the server. `/admin` enters owner sign-in and opens the workspace assigned to the verified login. Live and sample cannot be switched by URL. Development demo authentication is sample-only; standalone Vercel always uses Clerk. Public enquiries remain in the live workspace. Sample email sending and file uploads are disabled. See [the owner rollout checklist](docs/owner-rollout.md).
 
 ## Verify
 
@@ -36,7 +36,7 @@ Use **Vercel project environment variables** for production values; local `.env`
 | --------------------- | ----------------------------------------------------------------------------- |
 | `OWNER_EMAILS`        | Comma-separated allowed ChatGPT owner emails.                                 |
 | `OWNER_IDS`           | Optional site-scoped ChatGPT identity allowlist.                              |
-| `AUTH_MODE`           | `demo` temporarily opens owner routes; switch to `clerk` after connecting Clerk. |
+| `AUTH_MODE`           | `demo` is development-only and sample-only; standalone Vercel always uses Clerk. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk browser key, supplied by the Marketplace integration.       |
 | `CLERK_SECRET_KEY`    | Clerk server key, supplied by the Marketplace integration.                   |
 | `DATABASE_URL`        | Pooled Neon Postgres connection string used by application requests.          |

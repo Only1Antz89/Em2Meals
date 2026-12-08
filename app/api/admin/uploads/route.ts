@@ -8,8 +8,9 @@ const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export async function POST(req: Request) {
   try {
-    if (!(await owner()))
-      return errorResponse(Error("Owner access required"), 403);
+    const user = await owner();
+    if (!user) return errorResponse(Error("Owner access required"), 403);
+    if (user.workspace !== "live") return errorResponse(Error("This operation is unavailable in the demo workspace"), 403);
     sameOrigin(req);
 
     const form = await req.formData();

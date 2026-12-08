@@ -27,6 +27,8 @@ export async function POST(req: Request) {
         extraCost: z.number().int().nonnegative().optional(),
       })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     if (!config().GOOGLE_MAPS_API_KEY)
       throw Error(
         "Google Maps setup required. You can save a manual estimate.",

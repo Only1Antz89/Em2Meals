@@ -368,11 +368,13 @@ export default function Admin({
   ownerEmail,
   authMode,
   initialMode = "live",
+  workspaceName,
 }: {
   section: string[];
   ownerEmail: string;
   authMode: "demo" | "clerk" | "chatgpt";
   initialMode?: "live" | "sample";
+  workspaceName: string;
 }) {
   const [s, setS] = useState(emptyState()),
     [revision, setRevision] = useState(0),
@@ -747,18 +749,7 @@ export default function Admin({
               </span>
             </div>
             <div>
-              <a
-                className={"mode-link " + (mode === "live" ? "selected" : "")}
-                href={`/admin${section.length ? "/" + section.join("/") : ""}?mode=live`}
-              >
-                Live
-              </a>
-              <a
-                className={"mode-link " + (mode === "sample" ? "selected" : "")}
-                href={`/admin${section.length ? "/" + section.join("/") : ""}?mode=sample`}
-              >
-                Sample
-              </a>
+              <span className="mode-link selected">{workspaceName}</span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -772,7 +763,7 @@ export default function Admin({
           <main className="ops-main">
             {mode === "sample" && (
               <div className="sample-banner">
-                Sample workspace — illustrative clients, prices and stock.
+                Juniper Table Catering is a fictional business with sample clients, prices and stock.
                 Changes here never affect live records.
               </div>
             )}

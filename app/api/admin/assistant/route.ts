@@ -13,8 +13,8 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
-    if (!(await owner()))
-      return errorResponse(Error("Owner access required"), 403);
+    const user = await owner();
+    if (!user) return errorResponse(Error("Owner access required"), 403);
     sameOrigin(req);
     const p = z
       .object({
@@ -23,6 +23,8 @@ export async function POST(req: Request) {
         venueOrderId: z.string().optional(),
       })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     const { state: s } = await loadState(p.mode);
     if (p.venueOrderId) {
       const o = s.orders.find((x) => x.id === p.venueOrderId);

@@ -788,3 +788,64 @@ test("concurrent invoice issue cannot reuse numbering or overwrite another issue
   assert.equal(issued.length, 2);
   assert.equal(new Set(issued.map((i) => i.number)).size, 2);
 });
+
+
+test("Vercel refuses demo auth and uses Clerk instead", async () => {
+  const { authMode } = await import("../lib/auth-mode");
+  const previous = [process.env.VERCEL, process.env.AUTH_MODE];
+  try {
+    process.env.VERCEL = "1"; process.env.AUTH_MODE = "demo";
+    assert.equal(authMode(), "clerk");
+    delete process.env.AUTH_MODE;
+    assert.equal(authMode(), "clerk");
+  } finally {
+    for (const [name,value] of [["VERCEL",previous[0]],["AUTH_MODE",previous[1]]] as const)
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+});
+
+test("demo identity uses only its saved workspace and cannot call live send or uploads", async () => {
+  const { GET: getState } = await import("../app/api/admin/state/route");
+  const { POST: action } = await import("../app/api/admin/action/route");
+  const { POST: upload } = await import("../app/api/admin/uploads/route");
+  const { POST: assistant } = await import("../app/api/admin/assistant/route");
+  resetDB();
+  save(emptyState(), 25);
+  env.DEMO_OWNER_EMAIL = "demo@example.test";
+  env.REVIEW_USER_EMAIL = "demo@example.test";
+  try {
+    assert.equal((await getState(new Request("http://localhost/api/admin/state?mode=live"))).status, 403);
+    const own = await getState(new Request("http://localhost/api/admin/state"));
+    assert.equal(own.status, 200);
+    const sample = await own.json();
+    assert.notEqual(sample.revision, 25);
+    assert.equal(sample.enquiries.length, 0);
+    assert.ok(sample.state.recipes.length > 0);
+    assert.equal((await action(req({mode:"live",revision:25,command:{id:crypto.randomUUID(),type:"recipe",payload:{}}}))).status, 403);
+    assert.equal((await send(req({mode:"live",draftId:"draft"}))).status, 403);
+    assert.equal((await resolve(req({mode:"live"}))).status, 403);
+    assert.equal((await assistant(req({mode:"live",question:"Summarise orders"}))).status, 403);
+    assert.equal((await upload(req({}))).status, 403);
+    assert.equal((await loadState()).revision, 25);
+    env.REVIEW_USER_EMAIL = "owner@example.com";
+    assert.equal((await getState(new Request("http://localhost/api/admin/state?mode=sample"))).status, 403);
+    env.REVIEW_USER_EMAIL = "unassigned@example.test";
+    assert.equal((await getState(new Request("http://localhost/api/admin/state"))).status, 403);
+    env.REVIEW_SIGNED_OUT = true;
+    assert.equal((await getState(new Request("http://localhost/api/admin/state"))).status, 403);
+  } finally {
+    delete env.DEMO_OWNER_EMAIL;
+    delete env.REVIEW_USER_EMAIL;
+    delete env.REVIEW_SIGNED_OUT;
+  }
+});
+
+test("welcome preview does not create a live link and active drafts require approved origin", async () => {
+  const { workspaceWelcomeEmail } = await import("../lib/workspace-welcome");
+  const fixture = {business:"Fork Goodness Baked",givenName:"Emma <test>",email:"owner@example.test"};
+  const preview = workspaceWelcomeEmail(fixture);
+  assert.match(preview.html,/Emma &lt;test&gt;/);
+  assert.doesNotMatch(preview.html,/href=/);
+  assert.throws(() => workspaceWelcomeEmail({...fixture,setupUrl:"https://example.com/password"}), /approved/);
+  assert.match(workspaceWelcomeEmail({...fixture,setupUrl:"https://accounts.example.test/setup?ticket=local",approvedSetupOrigin:"https://accounts.example.test"}).html,/Set my password/);
+});

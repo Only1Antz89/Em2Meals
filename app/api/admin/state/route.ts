@@ -1,5 +1,6 @@
 import {
   owner,
+  workspaceForRequest,
   importEnquiries,
   loadState,
   readEnquiries,
@@ -8,12 +9,10 @@ import {
 } from "@/lib/server";
 export async function GET(req: Request) {
   try {
-    if (!(await owner()))
-      return errorResponse(Error("Owner access required"), 403);
-    const mode =
-      new URL(req.url).searchParams.get("mode") === "sample"
-        ? "sample"
-        : "live";
+    const user = await owner();
+    if (!user) return errorResponse(Error("Owner access required"), 403);
+    const mode = workspaceForRequest(user, new URL(req.url).searchParams.get("mode"));
+    if (!mode) return errorResponse(Error("Workspace access denied"), 403);
     if (mode === "live") await importEnquiries();
     return Response.json(
       {

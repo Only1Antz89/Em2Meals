@@ -23,6 +23,8 @@ export async function POST(req: Request) {
         }),
       })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     if (p.command.type === "analysis") throw Error("Use the analysis endpoint");
     if (p.command.type === "order" && p.command.payload.enquiryId) {
       if (p.mode !== "live")

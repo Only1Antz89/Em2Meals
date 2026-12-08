@@ -55,5 +55,6 @@ export const env: Record<string, unknown> = {
 globalThis.__EM2_TEST_ENV__ = env;
 globalThis.__EM2_TEST_DB__ = env.DB as typeof globalThis.__EM2_TEST_DB__;
 export async function getChatGPTUser() {
-  return { email: "owner@example.com", userId: "test-owner" };
+  if (env.REVIEW_SIGNED_OUT) return null;
+  return { email: String(env.REVIEW_USER_EMAIL || "owner@example.com"), userId: "test-owner" };
 }

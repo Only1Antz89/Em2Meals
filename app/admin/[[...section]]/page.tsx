@@ -3,31 +3,12 @@ import { owner } from "@/lib/server";
 import { Brand } from "@/app/public-shell";
 import Admin from "@/app/admin/admin-client";
 import { authMode } from "@/lib/auth-mode";
+import { workspaceNames } from "@/lib/workspace-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
-export default async function Page({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ mode?: string | string[] }>;
-}) {
-  const [{ section = [] }, query] = await Promise.all([params, searchParams]);
-  const requestedMode = Array.isArray(query.mode) ? query.mode[0] : query.mode;
-  const mode = requestedMode === "sample" ? "sample" : "live";
-  if (section[0] === "expiry") {
-    redirect(`/admin/inventory/storage-expiry?mode=${mode}`);
-  }
-  return <Gate section={section} initialMode={mode} />;
-}
-async function Gate({
-  section,
-  initialMode,
-}: {
-  section: string[];
-  initialMode: "live" | "sample";
-}) {
+export default async function Page({ params }: { params: Promise<{ section?: string[] }> }) {
+  const { section = [] } = await params;
   await requireChatGPTUser("/admin/" + section.join("/"));
   const user = await owner();
   if (!user)
@@ -36,24 +17,26 @@ async function Gate({
         <Brand admin />
         <h1>Owner access required</h1>
         <p>
-          This account isn’t on the owner allowlist. The site owner can
-          configure OWNER_EMAILS in the deployment settings.
+          This account isn’t assigned to an EM² business. Use the email
+          address shown in your invitation, or contact EM² support.
         </p>
         <Link href="/">Back to Fork Goodness Baked</Link>
       </main>
     );
+  if (section[0] === "expiry") redirect("/admin/inventory/storage-expiry");
   return (
     <>
       {authMode() === "demo" && (
         <div className="demo-access-banner" role="status">
-          Demo mode: owner authentication is temporarily disabled.
+          Local demonstration. Only sample records are available.
         </div>
       )}
       <Admin
         section={section}
         ownerEmail={user.email}
         authMode={authMode()}
-        initialMode={initialMode}
+        initialMode={user.workspace}
+        workspaceName={workspaceNames[user.workspace]}
       />
     </>
   );

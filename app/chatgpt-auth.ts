@@ -33,7 +33,7 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   if (mode === "clerk") {
     const user = await currentUser();
     const email = user?.primaryEmailAddress?.emailAddress;
-    if (!user || !email) return null;
+    if (!user || user.banned || user.locked || !email || user.primaryEmailAddress?.verification?.status !== "verified") return null;
     const fullName =
       [user.firstName, user.lastName].filter(Boolean).join(" ") || null;
     return {

@@ -1,7 +1,9 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
-const clerkProxy = process.env.AUTH_MODE === "clerk" ? clerkMiddleware() : null;
+import { authMode } from "./lib/auth-mode";
+
+const clerkProxy = authMode() === "clerk" ? clerkMiddleware() : null;
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   return clerkProxy ? clerkProxy(request, event) : NextResponse.next();

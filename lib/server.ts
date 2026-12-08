@@ -2,6 +2,8 @@ import { ZodError } from "zod";
 import { getDb } from "@/db";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
 import { authMode } from "./auth-mode";
+import { assignedWorkspace } from "./workspace-access";
+export { workspaceForRequest } from "./workspace-access";
 import { emptyState, type State, type Command, applyCommand } from "./domain";
 import { sampleState } from "./sample";
 import { normaliseState, reconcileStock } from "./operations";
@@ -28,6 +30,8 @@ export const config = () => {
     GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
     OWNER_EMAILS: process.env.OWNER_EMAILS,
     OWNER_IDS: process.env.OWNER_IDS,
+    WORKSPACE_OWNER_EMAIL: process.env.WORKSPACE_OWNER_EMAIL,
+    DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
     SMTP2GO_API_KEY: process.env.SMTP2GO_API_KEY,
   } satisfies Record<string, string | undefined>;
 };
@@ -37,18 +41,17 @@ export function database() {
 export async function owner() {
   const user = await getChatGPTUser();
   if (!user) return null;
-  if (authMode() === "demo") return user;
-  const emails = String(config().OWNER_EMAILS || "")
-    .split(",")
-    .map((x) => x.trim().toLowerCase())
-    .filter(Boolean);
-  const ids = String(config().OWNER_IDS || "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-  return emails.includes(user.email.toLowerCase()) || ids.includes(user.userId)
-    ? user
-    : null;
+  const settings = config();
+  const mode = authMode();
+  const workspace = assignedWorkspace(user, {
+    demo: mode === "demo",
+    workspaceOwner: settings.WORKSPACE_OWNER_EMAIL,
+    demoOwner: settings.DEMO_OWNER_EMAIL,
+    ownerEmails: settings.OWNER_EMAILS,
+    // Provider-specific stable IDs must not transfer across authentication providers.
+    ownerIds: mode === "chatgpt" ? settings.OWNER_IDS : undefined,
+  });
+  return workspace ? { ...user, workspace } : null;
 }
 export function sameOrigin(req: Request) {
   const origin = req.headers.get("origin");

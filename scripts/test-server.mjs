@@ -6,6 +6,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
+  external: ["@vercel/blob"],
   outfile: ".sites-runtime/tests/server.test.mjs",
   plugins: [
     {

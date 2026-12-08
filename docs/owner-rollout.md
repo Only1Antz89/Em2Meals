@@ -7,7 +7,7 @@ This is a release checklist, not a production migration script. The first releas
 | Fork Goodness Baked | `live` | `WORKSPACE_OWNER_EMAIL` (Emma) |
 | Juniper Table Catering (fictional) | `sample` | `DEMO_OWNER_EMAIL` (separate controlled mailbox) |
 
-Existing authorised operators in `OWNER_EMAILS` retain Live unless explicitly removed during cutover. Do not include the demo address in that list. `PLATFORM_ADMIN_EMAILS` is a separate allowlist and does not itself grant access to either business. Review both old and new allowlists. Platform administration shows account and activity metadata only.
+Existing authorised operators in `OWNER_EMAILS` retain Live unless explicitly removed during cutover. Do not include the demo address in that list. `PLATFORM_ADMIN_EMAILS` is a separate allowlist and does not itself grant access to either business. Review both old and new allowlists. Platform administration shows account and activity metadata only. A verified platform administrator lands at `/platform-admin` from the default login; an ordinary business owner lands in their assigned workspace. Set the designated super-admin address in private production configuration, not in the repository, and provision that identity through the restricted Clerk project.
 
 ## Release gates
 

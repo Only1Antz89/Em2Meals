@@ -3,6 +3,7 @@ import { owner } from "@/lib/server";
 import { Brand } from "@/app/public-shell";
 import Admin from "@/app/admin/admin-client";
 import { authMode } from "@/lib/auth-mode";
+import { platformAdmin } from "@/lib/platform-admin";
 import { workspaceNames } from "@/lib/workspace-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ section?: string[] }> }) {
   const { section = [] } = await params;
   await requireChatGPTUser("/admin/" + section.join("/"));
+  if (section.length === 0 && authMode() === "clerk" && await platformAdmin()) redirect("/platform-admin");
   const user = await owner();
   if (!user)
     return (

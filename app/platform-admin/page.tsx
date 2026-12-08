@@ -30,7 +30,7 @@ export default async function PlatformAdminPage() {
       <div className="pa-main">
         <div className="pa-masthead">
           <div><p className="pa-eyebrow">Platform administration</p><h1>Business overview</h1><p>Track workspace activity and help business owners get back into their accounts.</p></div>
-          <div className="pa-access"><span>Admin access</span><strong>{admin.name}</strong></div>
+          <div className="pa-access"><span>Super admin</span><strong>{admin.name}</strong></div>
         </div>
         <div className="pa-metrics" aria-label="Business totals">
           <article><span>Businesses configured</span><strong>{businesses.length}</strong></article>

@@ -1,0 +1,12 @@
+.home{min-height:100svh;display:grid;grid-template-columns:1fr .9fr;background:#f7f5ef;color:#1d2e38}
+.copy{padding:clamp(2rem,8vw,9rem);align-self:center}
+.brand{font:400 3.3rem/.95 Georgia,serif;letter-spacing:-.045em;color:#1d2e38;margin-bottom:2.75rem}
+.brand sup{font-size:.55em;vertical-align:super}
+.copy h1{font:400 clamp(2.65rem,5vw,5rem)/1.02 Georgia,serif;letter-spacing:-.04em;margin:0}
+.copy p{font-size:1.05rem;line-height:1.6;max-width:34ch;margin:1.2rem 0 1.8rem}
+.button{display:inline-block;background:#1d2e38;color:#fffefb;padding:.75rem 1.35rem;border-radius:5px;font-weight:700;text-decoration:none}
+.copy .storefront{margin-top:2.5rem;font-size:.9rem;padding-top:1rem;border-top:1px solid #c3a965}
+.storefront a{text-decoration:underline;text-underline-offset:3px}
+.image{position:relative;min-height:21rem;background:#1d2e38;border-left:2px solid #c3a965}
+.image img{object-fit:cover;object-position:center}
+@media(max-width:750px){.home{grid-template-columns:1fr}.copy{padding:2.5rem 1.6rem}.image{min-height:16rem;border-left:0;border-top:2px solid #c3a965}.brand{margin-bottom:1.6rem}}

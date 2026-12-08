@@ -1159,3 +1159,30 @@ test("welcome preview does not create a live link and active drafts require appr
   assert.throws(() => workspaceWelcomeEmail({...fixture,setupUrl:"https://example.com/password"}), /approved/);
   assert.match(workspaceWelcomeEmail({...fixture,setupUrl:"https://accounts.example.test/setup?ticket=local",approvedSetupOrigin:"https://accounts.example.test"}).html,/Set my password/);
 });
+
+test("separate storefront stores an enquiry once in the existing EM² inbox", async () => {
+  resetDB();
+  const storefront = "https://fork-goodness-baked.vercel.app";
+  const { OPTIONS } = await import("../app/api/enquiries/route");
+  const cross = (origin: string, method: "OPTIONS" | "POST", body?: unknown) => new Request("http://localhost/api/enquiries", {
+    method,
+    headers: { origin, "content-type": "application/json", ...(method === "OPTIONS" ? {"access-control-request-method":"POST","access-control-request-headers":"content-type"} : {}) },
+    ...(body ? { body:JSON.stringify(body) } : {}),
+  });
+  const allowed = OPTIONS(cross(storefront, "OPTIONS"));
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), storefront);
+  assert.equal(allowed.headers.has("access-control-allow-credentials"), false);
+  assert.equal(OPTIONS(cross("https://elsewhere.example", "OPTIONS")).status, 403);
+  const payload = { details, requestKey: crypto.randomUUID(), website: "" };
+  const refused = await submit(cross("https://elsewhere.example", "POST", payload));
+  assert.ok(refused.status >= 400);
+  assert.equal(refused.headers.has("access-control-allow-origin"), false);
+  const submitted = await submit(cross(storefront, "POST", payload));
+  assert.equal(submitted.status, 201);
+  assert.equal(submitted.headers.get("access-control-allow-origin"), storefront);
+  const original = await submitted.json() as {reference:string};
+  const retry = await submit(cross(storefront, "POST", payload));
+  assert.deepEqual(await retry.json(), original);
+  assert.equal((await loadState("live")).state.orders.length, 1);
+});

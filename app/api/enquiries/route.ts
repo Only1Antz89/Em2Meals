@@ -1,17 +1,21 @@
+import { addStorefrontCors, requirePublicStorefrontOrLocalOrigin, storefrontPreflight } from "@/lib/storefront-origin";
 import { enquirySchema, uid } from "@/lib/domain";
 import {
   database,
   errorResponse,
   jsonBody,
-  sameOrigin,
   importEnquiries,
 } from "@/lib/server";
 import { clientIp } from "@/lib/upgrade-server";
 import { notifyOwnerOfEnquiry } from "@/lib/enquiry-notification";
 import { after } from "next/server";
+export const OPTIONS = storefrontPreflight;
 export async function POST(req: Request) {
+  return addStorefrontCors(req, await acceptPublicRequest(req));
+}
+async function acceptPublicRequest(req: Request) {
   try {
-    sameOrigin(req);
+    requirePublicStorefrontOrLocalOrigin(req);
     const p = await jsonBody(req);
     if (p.website)
       return Response.json({ error: "Unable to submit" }, { status: 400 });

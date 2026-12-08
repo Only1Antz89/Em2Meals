@@ -779,8 +779,8 @@ export default function Admin({
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <Link href="/" className="back-site">
-              View website <ArrowUpRight size={16} />
+            <Link href={workspaceName === "Fork Goodness Baked" ? "https://fork-goodness-baked.vercel.app" : "/"} className="back-site">
+              {workspaceName === "Fork Goodness Baked" ? "View business website" : "EM² home"} <ArrowUpRight size={16} />
             </Link>
             <a className="owner-account" href={href("settings/account")}>
               <span>{initials(displayName || ownerEmail)}</span>

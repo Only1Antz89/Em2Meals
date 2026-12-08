@@ -4,28 +4,13 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Fork Goodness Baked | Private dining & corporate catering",
-  description:
-    "Artisanal goodness for meaningful occasions and productive days, through private dining and thoughtful corporate catering.",
-  applicationName: "Fork Goodness Baked",
-  openGraph: {
-    title: "Fork Goodness Baked",
-    description:
-      "Artisanal goodness for private dining, celebrations and corporate catering.",
-    siteName: "Fork Goodness Baked",
-    type: "website",
-    locale: "en_GB",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Fork Goodness Baked",
-    description:
-      "Artisanal goodness for private dining, celebrations and corporate catering.",
-  },
+  title: "EM² Catering Platform",
+  description: "A workspace for catering operations, enquiries, recipes and events.",
+  applicationName: "EM² Catering Platform",
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
-    apple: "/apple-icon.png",
+    apple: "/icon.svg",
   },
 };
 

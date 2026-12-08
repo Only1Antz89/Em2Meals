@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ section?: str
           workspace, or its access has been suspended. Ask an owner to add you
           in Settings → Team &amp; access.
         </p>
-        <Link href="/">Back to Fork Goodness Baked</Link>
+        <Link href="/sign-in">Back to EM² sign-in</Link>
       </main>
     );
   if (section[0] === "expiry") redirect("/admin/inventory/storage-expiry");

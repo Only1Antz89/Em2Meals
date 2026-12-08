@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { storefrontOrigin } from "./lib/storefront-origin";
 
 const baseHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -19,6 +20,10 @@ const noIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return ["/about", "/corporate", "/enquire", "/menu", "/private-chef", "/privacy"]
+      .map((source) => ({ source, destination: storefrontOrigin + source, permanent: false }));
+  },
   async headers() {
     return [
       { source: "/:path*", headers: [...baseHeaders, ...noFraming] },

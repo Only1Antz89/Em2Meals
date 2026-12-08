@@ -19,7 +19,7 @@
   border-right: 2px solid var(--em2-gold);
   background:
     linear-gradient(0deg, rgba(15, 25, 31, .96) 0%, rgba(20, 32, 39, .56) 31%, rgba(15, 25, 31, .12) 65%, rgba(15, 25, 31, .78) 100%),
-    var(--em2-ink) url("/images/private-dining-hero.jpg") center 48% / cover no-repeat;
+    var(--em2-ink) url("/images/em2-catering-operations.webp") center 48% / cover no-repeat;
   color: #fff4db;
 }
 .em2-signin__wordmark {

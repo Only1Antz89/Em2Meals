@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 await build({
   entryPoints: ["tests/server.test.ts", "tests/access.test.ts"],
   bundle: true,
+  external: ["@vercel/blob"],
   platform: "node",
   format: "esm",
   outdir: ".sites-runtime/tests",

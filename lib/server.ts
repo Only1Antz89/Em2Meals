@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { authMode } from "./auth-mode";
 import { can, type Permission } from "./access";
 import { AccessDenied, assertCan, currentMember } from "./team";
+export { workspaceForRequest } from "./workspace-access";
 import { emptyState, type State, type Command, applyCommand } from "./domain";
 import { sampleState } from "./sample";
 import { liveMenu, type PublicMenu } from "./menu";
@@ -42,7 +43,10 @@ export const config = () => {
     GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY,
     OWNER_EMAILS: process.env.OWNER_EMAILS,
     OWNER_IDS: process.env.OWNER_IDS,
+    PLATFORM_ADMIN_EMAILS: process.env.PLATFORM_ADMIN_EMAILS,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    WORKSPACE_OWNER_EMAIL: process.env.WORKSPACE_OWNER_EMAIL,
+    DEMO_OWNER_EMAIL: process.env.DEMO_OWNER_EMAIL,
     SMTP2GO_API_KEY: process.env.SMTP2GO_API_KEY,
   } satisfies Record<string, string | undefined>;
 };
@@ -56,7 +60,9 @@ export async function owner(permission: Permission = "view") {
 }
 // Like owner(), but throws a 403 error that names what the role is missing.
 export async function requireAccess(permission: Permission = "view") {
-  return assertCan(await currentMember(config()), permission);
+  const member = assertCan(await currentMember(config()), permission);
+  if (permission === "team" && member.workspace !== "live") throw new AccessDenied("Team management is unavailable in the demo workspace");
+  return member;
 }
 export function sameOrigin(req: Request) {
   const origin = req.headers.get("origin");

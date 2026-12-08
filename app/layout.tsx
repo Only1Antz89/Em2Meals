@@ -38,7 +38,12 @@ export default function RootLayout({
 }>) {
   const content =
     authMode() === "clerk" ? (
-      <ClerkProvider>{children}</ClerkProvider>
+      <ClerkProvider localization={{
+        signIn: { start: {
+          title: "Sign in to EM²",
+          subtitle: "Use your work email to access your workspace.",
+        } },
+      }}>{children}</ClerkProvider>
     ) : (
       children
     );

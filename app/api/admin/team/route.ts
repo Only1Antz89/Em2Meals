@@ -7,6 +7,7 @@ import {
   requireAccess,
   sameOrigin,
 } from "@/lib/server";
+import { platformAdministratorEmails } from "@/lib/workspace-access";
 import { authMode } from "@/lib/auth-mode";
 import { normaliseEmail, roleInfo, roles } from "@/lib/access";
 import {
@@ -74,6 +75,10 @@ export async function POST(req: Request) {
     const p = body.parse(await jsonBody(req));
     const c = config();
     const actor = normaliseEmail(me.email);
+    if (platformAdministratorEmails(c.PLATFORM_ADMIN_EMAILS).includes(p.email))
+      return errorResponse(new Error("Platform administrators are not managed by workspace teams"), 403);
+    if (c.DEMO_OWNER_EMAIL && normaliseEmail(c.DEMO_OWNER_EMAIL) === p.email)
+      return errorResponse(new Error("That address is assigned to the separate demo workspace"), 403);
     const now = new Date().toISOString();
     const owners = deploymentOwners(c).emails;
     const db = getDb();

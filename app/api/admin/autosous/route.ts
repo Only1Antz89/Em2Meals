@@ -1,5 +1,5 @@
 import { visibleState } from "@/lib/access";
-import { requireAccess, loadState, errorResponse } from "@/lib/server";
+import { requireAccess, workspaceForRequest, loadState, errorResponse } from "@/lib/server";
 import { workspaceAlerts, type AutoSousAlert } from "@/lib/autosous-alerts";
 import { alertMatches, foodSafetyFeed } from "@/lib/food-safety";
 import { kitchenBriefing } from "@/lib/autosous-briefing";
@@ -10,8 +10,8 @@ import { kitchenBriefing } from "@/lib/autosous-briefing";
 export async function GET(req: Request) {
   try {
     const user = await requireAccess("view");
-    const mode =
-      new URL(req.url).searchParams.get("mode") === "sample" ? "sample" : "live";
+    const mode = workspaceForRequest(user, new URL(req.url).searchParams.get("mode"));
+    if (!mode) return errorResponse(new Error("Workspace access denied"), 403);
     const state = visibleState((await loadState(mode)).state, user.role);
     const alerts = workspaceAlerts(state);
     let feed: Awaited<ReturnType<typeof foodSafetyFeed>> = {

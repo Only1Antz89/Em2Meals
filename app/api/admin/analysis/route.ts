@@ -38,6 +38,8 @@ export async function POST(req: Request) {
     const p = z
       .object({ mode: z.enum(["sample", "live"]), orderId: z.string() })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     const { state, revision } = await loadState(p.mode);
     const o = state.orders.find((x) => x.id === p.orderId);
     if (!o) throw Error("Order not found");

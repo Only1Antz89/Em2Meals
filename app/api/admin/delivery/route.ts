@@ -11,6 +11,7 @@ import {
 export async function POST(req: Request) {
   try {
     const user = await requireAccess("crm");
+    if (user.workspace !== "live") return errorResponse(new Error("This operation is unavailable in the demo workspace"), 403);
     sameOrigin(req);
     const p = z
       .object({

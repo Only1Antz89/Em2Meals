@@ -1076,14 +1076,14 @@ test("number plate lookup maps DVLA data and estimates MPG from CO2", async () =
   }
 });
 
-test("Vercel refuses demo auth and uses Clerk instead", async () => {
+test("Vercel refuses demo auth and uses password accounts", async () => {
   const { authMode } = await import("../lib/auth-mode");
   const previous = [process.env.VERCEL, process.env.AUTH_MODE];
   try {
     process.env.VERCEL = "1"; process.env.AUTH_MODE = "demo";
-    assert.equal(authMode(), "clerk");
+    assert.equal(authMode(), "password");
     delete process.env.AUTH_MODE;
-    assert.equal(authMode(), "clerk");
+    assert.equal(authMode(), "password");
   } finally {
     for (const [name,value] of [["VERCEL",previous[0]],["AUTH_MODE",previous[1]]] as const)
       if (value === undefined) delete process.env[name]; else process.env[name] = value;

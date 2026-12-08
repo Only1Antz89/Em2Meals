@@ -65,19 +65,12 @@
 .em2-signin__foot { justify-self: center; color: #48575b; font-size: .75rem; line-height: 1.5; }
 .em2-signin__foot a { color: inherit; text-underline-offset: 3px; }
 .em2-signin a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.em2-signin .em2-clerk-root,
-.em2-signin .em2-clerk-cardbox {
-  width: 100%; max-width: none; border: 0; box-shadow: none; background: transparent;
-}
-.em2-signin .em2-clerk-card { padding: 0; border: 0; box-shadow: none; background: transparent; }
-.em2-signin .em2-clerk-title {
+.em2-signin .em2-login-title {
   margin: 0; font: 400 clamp(2.05rem, 3.45vw, 3.3rem)/1.04 Georgia, "Times New Roman", serif;
   letter-spacing: -.035em; text-align: left;
 }
-.em2-signin .em2-clerk-subtitle { margin: .7rem 0 0; font-size: .95rem; line-height: 1.55; text-align: left; }
-.em2-signin .em2-clerk-input { min-height: 46px; border: 1px solid #a7aca7; }
-.em2-signin .em2-clerk-primary { min-height: 46px; box-shadow: none; background: var(--em2-ink); color: #fffefb; }
-.em2-signin .em2-clerk-signup { display: none; }
+.em2-signin .em2-login-subtitle { margin: .7rem 0 0; font-size: .95rem; line-height: 1.55; text-align: left; }
+.em2-signin .em2-login-primary { min-height: 46px; box-shadow: none; background: var(--em2-ink); color: #fffefb; }
 @media (max-width: 720px) {
   .em2-signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .em2-signin__hero { min-height: 245px; gap: 2.15rem; padding: 1.5rem clamp(1.4rem, 6vw, 3rem); border-right: 0; border-bottom: 2px solid var(--em2-gold); }
@@ -87,3 +80,14 @@
   .em2-signin__panel { padding-top: .75rem; padding-bottom: 1.3rem; }
   .em2-signin__auth { padding: 1.65rem 0 2rem; }
 }
+
+.em2-account form { display: grid; gap: .6rem; margin-top: 1.8rem; }
+.em2-account label { font-size: .86rem; font-weight: 600; }
+.em2-account input { min-width: 0; width: 100%; min-height: 46px; background: #fffefb; color: #1d2e38; padding: .7rem; margin-bottom: .45rem; border: 1px solid #a7aca7; border-radius: 5px; font: inherit; }
+.em2-account input::placeholder { color: #657270; }
+.em2-account__forgot { font-size: .8rem; color: #364950; margin-bottom: 1rem; justify-self: end; text-decoration: underline; text-underline-offset: 3px; }
+.em2-account button { width: 100%; border: 0; border-radius: 5px; font: 700 .95rem/1 Arial, sans-serif; }
+.em2-account button:focus-visible,.em2-account input:focus-visible { outline: 2px solid #1d2e38; outline-offset: 3px; }
+.em2-account button:disabled { opacity: .65; }
+.em2-account__error { color: #8e2828; font-size: .9rem; }
+.em2-account__back { display: inline-block; margin-top: 1rem; text-decoration: underline; text-underline-offset: 3px; }

@@ -1,21 +1,17 @@
-# EM² owner rollout on the existing Vercel project
+# EM² password-account rollout
 
-This is a release checklist, not a production migration script. The first release assigns two fixed workspaces; it does not open self-service business provisioning.
+Deploy on the existing `em2-meals` Vercel project at `https://em2-meals.vercel.app`. Better Auth runs inside the app. There is no external identity account or custom domain. Standalone Vercel never uses guest or embedded-header sign-in.
 
-| Workspace | Existing database ID | Owner sign-in setting |
+| Access | Existing database row | Private production setting |
 | --- | --- | --- |
-| Fork Goodness Baked | `live` | `WORKSPACE_OWNER_EMAIL` (Emma) |
-| Juniper Table Catering (fictional) | `sample` | `DEMO_OWNER_EMAIL` (separate controlled mailbox) |
+| Fork Goodness Baked | `live` | `WORKSPACE_OWNER_EMAIL` |
+| Juniper Table Catering (fictional) | `sample` | `DEMO_OWNER_EMAIL` |
+| Platform super admin | No business role implied | `PLATFORM_ADMIN_EMAILS` |
 
-Existing authorised operators in `OWNER_EMAILS` retain Live unless explicitly removed during cutover. Do not include the demo address in that list. `PLATFORM_ADMIN_EMAILS` is a separate allowlist and does not itself grant access to either business. Review both old and new allowlists. Platform administration shows account and activity metadata only. A verified platform administrator lands at `/platform-admin` from the default login; an ordinary business owner lands in their assigned workspace. Set the designated super-admin address in private production configuration, not in the repository, and provision that identity through the restricted Clerk project.
+An existing production owner in `OWNER_EMAILS` keeps live access once provisioned. The separate demo address must not be an owner or administrator. Platform admins land on the platform dashboard via the normal sign-in. Do not put account addresses or secrets in GitHub. No open registration.
 
-## Release gates
-
-1. Obtain approval of the staged changes and the actual invite copy and recipient before pushing, deploying or sending.
-2. Use the existing EM² Vercel project and database. Connect a **production Clerk instance** to the actual production origin with email address + password and password recovery enabled, **restricted sign-ups** and the correct sign-in and sign-up routes. Add production Clerk keys, owner emails and the platform-admin allowlist. Do not use development/test keys for production.
-3. Back up the database before cutover. Verify that the existing live workspace remains `live`, and the sample workspace contains only fictional data; preserve their rows. Do not copy live data into sample. If the sample row is missing, the normal initialiser creates synthetic fixtures. Existing legacy sample snapshots may be refreshed by the application's existing schema upgrade.
-4. Verify behind preview protection with a separate test database and test Clerk accounts. Validate sign-in, password recovery, access to both assigned workspaces, no cross-workspace reads/writes, no demo email sends/uploads, and a forbidden platform-admin screen for ordinary owners. Confirm the public marketing website and enquiry intake still work.
-5. After cutover, verify that signed-out visitors cannot reach live business data and that the operator can sign in. Only then create Emma’s time-limited Clerk invitation with automatic notification disabled, and insert the issued link into the approved EM² email using the renderer. The provider must validate the ticket; the app never stores or chooses a password. Send after approval, once, to the exact approved recipient. Use a separate controlled test address and invitation for Juniper. Never share a plaintext password in a message.
-6. Do not roll back to an unprotected public owner workspace. If rollback would restore the legacy demo bypass, protect the owner routes at the hosting layer first.
-
-Additional businesses need explicit tenant provisioning and scoped storage for email, public enquiries and other ancillary tables before self-service business signup can be offered. The two-workspace first release deliberately does not offer it.
+1. Configure production with a strong generated `BETTER_AUTH_SECRET`, exact HTTPS `BETTER_AUTH_URL`, account addresses, existing `DATABASE_URL`, and existing verified mail sender. Do not place production credentials in Preview. Use disposable PostgreSQL and captured messages for end-to-end tests.
+2. Use `node scripts/em2-account-operation.mjs plan` with verified target credentials. The migration must only affect new `em2_auth_*` tables. Record the existing live/sample row IDs and revisions before and after; do not read or copy live customer data into the demo. Run the same command with `migrate` to apply.
+3. Run `node scripts/em2-account-operation.mjs provision admin` and, when confirmed, `provision owner` or `provision demo`. This creates accounts without passwords or emails. Account setup emails are an explicit separate action: `send admin`, `send owner`, or `send demo`. Never intercept a real password or activation link. A user can also choose Forgot password to request the same mailbox-only flow. Each setup link expires after an hour and is consumed when used.
+4. Stage production without changing the public alias. Verify the password screens, account routing, demo segregation and stability of the pre-existing workspace records. Confirm the verified sender and show the actual draft before external delivery. Confirm the invite recipient and scope. Check authenticated access before asking customers to migrate.
+5. Never revert to an unprotected owner workspace. Preserve the previous deployment ID and protect owner routes at the hosting layer before any rollback that would reopen demo access.

@@ -13,7 +13,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open the URL printed by the server. `/admin` enters owner sign-in and opens the workspace assigned to the verified login. Live and sample cannot be switched by URL. Development demo authentication is sample-only; standalone Vercel always uses Clerk. Public enquiries remain in the live workspace. Sample email sending and file uploads are disabled. See [the owner rollout checklist](docs/owner-rollout.md).
+Open the URL printed by the server. `/admin` enters owner sign-in and opens the workspace assigned to the verified login. Live and sample cannot be switched by URL. Development demo authentication is sample-only; standalone Vercel always uses EM² password. Public enquiries remain in the live workspace. Sample email sending and file uploads are disabled. See [the owner rollout checklist](docs/owner-rollout.md).
 
 ## Verify
 
@@ -47,9 +47,12 @@ Use **Vercel project environment variables** for production values; local `.env`
 | --------------------- | ----------------------------------------------------------------------------- |
 | `OWNER_EMAILS`        | Comma-separated allowed ChatGPT owner emails.                                 |
 | `OWNER_IDS`           | Optional site-scoped ChatGPT identity allowlist.                              |
-| `AUTH_MODE`           | `demo` is development-only and sample-only; standalone Vercel always uses Clerk. |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk browser key, supplied by the Marketplace integration.       |
-| `CLERK_SECRET_KEY`    | Clerk server key, supplied by the Marketplace integration.                   |
+| `AUTH_MODE`           | `demo` is development-only and sample-only; standalone Vercel always uses EM² password. |
+| `BETTER_AUTH_URL`    | Exact public HTTPS origin for EM² accounts. |
+| `BETTER_AUTH_SECRET` | Random server-only signing secret of 32 characters or more. |
+| `WORKSPACE_OWNER_EMAIL` | Verified owner of the existing live workspace. |
+| `DEMO_OWNER_EMAIL` | Separate controlled account for the sample workspace. |
+| `PLATFORM_ADMIN_EMAILS` | Verified administrators, independent of workspace ownership. |
 | `DATABASE_URL`        | Pooled Neon Postgres connection string used by application requests.          |
 | `DATABASE_URL_UNPOOLED` | Direct Neon connection used only for migrations and administrative work.    |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob credential used for owner recipe-image uploads.                 |

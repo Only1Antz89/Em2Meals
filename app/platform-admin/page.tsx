@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Em2SignOutButton } from "@/app/sign-in/sign-out-button";
 import { notFound } from "next/navigation";
 import { listPlatformBusinesses, platformAdmin } from "@/lib/platform-admin";
 import { ResetInstructions } from "./reset-instructions";
@@ -26,7 +27,7 @@ export default async function PlatformAdminPage() {
   const unknown = businesses.some(({ signup }) => signup === "Status unverified");
   return (
     <main className="pa-shell">
-      <header className="pa-header"><div className="pa-mark"><strong>EM²</strong><span>Catering Platform</span></div><Link href="/">Back to website</Link></header>
+      <header className="pa-header"><div className="pa-mark"><strong>EM²</strong><span>Catering Platform</span></div><div><Link href="/">Back to website</Link> <Em2SignOutButton /></div></header>
       <div className="pa-main">
         <div className="pa-masthead">
           <div><p className="pa-eyebrow">Platform administration</p><h1>Business overview</h1><p>Track workspace activity and help business owners get back into their accounts.</p></div>

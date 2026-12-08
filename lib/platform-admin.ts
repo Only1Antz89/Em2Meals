@@ -1,19 +1,18 @@
-import { clerkClient, currentUser } from "@clerk/nextjs/server";
+import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { accountMetadata, accountsReady } from "./em2-auth";
 import { platformAdministratorEmails } from "./workspace-access";
 import { authMode } from "@/lib/auth-mode";
 import { getDb } from "@/db";
 
 export async function platformAdmin() {
-  if (authMode() !== "clerk") return null;
+  if (authMode() !== "password") return null;
   const allowed = platformAdministratorEmails(process.env.PLATFORM_ADMIN_EMAILS);
   if (!allowed.length) return null;
 
-  const user = await currentUser();
-  const primary = user?.primaryEmailAddress;
-  if (!user || user.banned || user.locked ||
-      primary?.verification?.status !== "verified" ||
-      !allowed.includes(primary.emailAddress.toLowerCase())) return null;
-  return { name: user.firstName || primary.emailAddress };
+  const user = await getChatGPTUser();
+  if (!user || !allowed.includes(user.email.toLowerCase())) return null;
+  return { name: user.displayName || user.email };
+
 }
 
 type WorkspaceActivity = { id: string; revision: number; updated_at: string };
@@ -42,14 +41,12 @@ export async function listPlatformBusinesses() {
   const accountStatus = async (email: string): Promise<AccountStatus> => {
     if (!email) return { signup: "Not configured", lastSignIn: null };
     try {
-      const clerk = await clerkClient();
-      const { data } = await clerk.users.getUserList({ emailAddress: [email], limit: 20 });
-      const owner = data.find((account) => account.primaryEmailAddress?.emailAddress.toLowerCase() === email);
+      if (!accountsReady()) return { signup: "Status unverified", lastSignIn: null };
+      const owner = await accountMetadata(email);
       if (!owner) return { signup: "Not registered", lastSignIn: null };
-      if (owner.banned || owner.locked) return { signup: "Account restricted", lastSignIn: null };
-      if (owner.primaryEmailAddress?.verification?.status !== "verified")
-        return { signup: "Email verification pending", lastSignIn: null };
-      return { signup: owner.lastSignInAt ? "Signed in" : "Account created", lastSignIn: owner.lastSignInAt };
+      if (owner.banned) return { signup: "Account restricted", lastSignIn: null };
+      if (!owner.emailVerified) return { signup: "Email verification pending", lastSignIn: null };
+      return { signup: owner.last_sign_in ? "Signed in" : "Account created", lastSignIn: owner.last_sign_in?.getTime() ?? null };
     } catch {
       return { signup: "Status unverified", lastSignIn: null };
     }

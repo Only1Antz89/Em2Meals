@@ -21,6 +21,7 @@ export type EmailMessage = {
   subject: string;
   text: string;
   html?: string;
+  inlineImages?: Array<{ filename: string; base64: string; contentType: string; cid: string }>;
   // Lets the provider drop a repeated request for the same email.
   idempotencyKey?: string;
 };
@@ -52,6 +53,9 @@ async function sendWithResend(message: EmailMessage) {
         subject: message.subject,
         text: message.text,
         ...(message.html ? { html: message.html } : {}),
+        ...(message.inlineImages?.length ? { attachments: message.inlineImages.map((img) => ({
+          filename: img.filename, content: img.base64, content_type: img.contentType, content_id: img.cid,
+        })) } : {}),
       }),
       signal: AbortSignal.timeout(20000),
     });

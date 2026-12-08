@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
-import { authMode } from "@/lib/auth-mode";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -36,20 +34,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const content =
-    authMode() === "clerk" ? (
-      <ClerkProvider localization={{
-        signIn: { start: {
-          title: "Sign in to EM²",
-          subtitle: "Use your work email to access your workspace.",
-        } },
-      }}>{children}</ClerkProvider>
-    ) : (
-      children
-    );
   return (
     <html lang="en-GB">
-      <body className="antialiased">{content}</body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

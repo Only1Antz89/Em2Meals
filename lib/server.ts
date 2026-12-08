@@ -25,7 +25,7 @@ export const config = () => {
   // these safely into server bundles, whereas passing the process.env object
   // through indirectly can leave serverless functions with an empty shim.
   return {
-    CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     CRON_SECRET: process.env.CRON_SECRET,
     // DVLA Vehicle Enquiry Service key, for number plate lookups.
     DVLA_API_KEY: process.env.DVLA_API_KEY,
@@ -320,7 +320,7 @@ export function integrationStatus() {
     dvla: !!c.DVLA_API_KEY,
     email: !!((c.RESEND_API_KEY || c.SMTP2GO_API_KEY) && c.EMAIL_FROM),
     owner: !!(c.OWNER_EMAILS || c.OWNER_IDS),
-    clerk: authMode() === "clerk" && !!c.CLERK_SECRET_KEY,
+    accounts: authMode() === "password" && !!c.BETTER_AUTH_SECRET,
   };
 }
 export async function jsonBody(req: Request) {

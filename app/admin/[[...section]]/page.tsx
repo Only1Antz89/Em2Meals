@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ section?: string[] }> }) {
   const { section = [] } = await params;
   const signedIn = await requireChatGPTUser("/admin/" + section.join("/"));
-  if (!section.length && authMode() === "clerk" && await platformAdmin()) redirect("/platform-admin");
+  if (!section.length && authMode() === "password" && await platformAdmin()) redirect("/platform-admin");
   const user = await owner();
   if (!user)
     return (

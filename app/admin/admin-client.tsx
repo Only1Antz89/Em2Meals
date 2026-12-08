@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { SignOutButton } from "@clerk/nextjs";
+import { Em2SignOutButton } from "@/app/sign-in/sign-out-button";
 import { useCallback, useRef, useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -399,7 +399,7 @@ export default function Admin({
   ownerEmail: string;
   displayName: string;
   role: Role;
-  authMode: "demo" | "clerk" | "chatgpt";
+  authMode: "demo" | "password" | "chatgpt";
   initialMode?: "live" | "sample";
   workspaceName: string;
 }) {
@@ -789,12 +789,8 @@ export default function Admin({
                 <small>{ownerEmail}</small>
               </div>
             </a>
-            {authMode === "clerk" ? (
-              <SignOutButton redirectUrl="/">
-                <button className="signout" type="button">
-                  Sign out
-                </button>
-              </SignOutButton>
+            {authMode === "password" ? (
+              <Em2SignOutButton />
             ) : authMode === "chatgpt" ? (
               <a className="signout" href="/signout-with-chatgpt?return_to=/">
                 Sign out

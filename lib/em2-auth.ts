@@ -12,7 +12,11 @@ export function accountsReady() {
     (process.env.EM2_AUTH_DATABASE_URL || process.env.DATABASE_URL));
 }
 
-function buildAuth() {
+type LinkDelivery = (data: { user: { id: string; email: string }; url: string }) => Promise<void>;
+
+export function manualAccountSetup() { return process.env.EM2_MANUAL_ACCOUNTS === "1"; }
+
+function buildAuth(deliver?: LinkDelivery) {
   const secret = process.env.BETTER_AUTH_SECRET;
   const baseURL = process.env.BETTER_AUTH_URL;
   const connectionString = process.env.EM2_AUTH_DATABASE_URL || process.env.DATABASE_URL;
@@ -53,6 +57,9 @@ function buildAuth() {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
+        if (deliver) return deliver({ user, url });
+        if (manualAccountSetup()) throw new Error("Contact your EM² account administrator for password help");
+
         const provider = emailProvider({ RESEND_API_KEY: process.env.RESEND_API_KEY, SMTP2GO_API_KEY: process.env.SMTP2GO_API_KEY });
         const sender = process.env.EMAIL_FROM;
         if (!provider || !sender) throw new Error("EM² account email is not configured");
@@ -92,8 +99,31 @@ export function em2Accounts() {
   return instance ??= buildAuth();
 }
 
+// Operator-only helper: the public route always uses the ordinary instance.
+export async function issueInitialSetupLink(email: string) {
+  const target = await accountMetadata(email);
+  if (!target || target.emailVerified || target.banned) throw Error("Account is not awaiting setup");
+  // In manual mode a pending user has only password setup tokens. Replace any prior issue.
+  await em2Accounts().pool.query("DELETE FROM em2_auth_verification WHERE value = $1", [target.id]);
+  let link: string | undefined;
+  const normalised = email.trim().toLowerCase();
+  const { auth, pool } = buildAuth(async ({ user, url }) => {
+    if (user.id !== target.id || user.email !== normalised) throw Error("Unexpected setup recipient");
+    const parsed = new URL(url);
+    if (parsed.origin !== process.env.BETTER_AUTH_URL || !parsed.pathname.startsWith("/api/auth/reset-password/"))
+      throw Error("Unexpected setup link origin");
+    link = parsed.href;
+  });
+  try {
+    await auth.api.requestPasswordReset({ body: { email: normalised, redirectTo: "/reset-password" } });
+    if (!link) throw Error("No setup link issued");
+    return link;
+  } finally { await pool.end(); }
+}
+
 export function publicAccountEndpoint(method: string, path: string) {
   if (method === "GET") return /^reset-password\/[a-zA-Z0-9_-]{20,128}$/.test(path);
+  if (manualAccountSetup() && path === "request-password-reset") return false;
   return method === "POST" && [
     "sign-in/email", "sign-out", "request-password-reset", "reset-password",
   ].includes(path);

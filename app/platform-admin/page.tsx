@@ -20,7 +20,7 @@ function formatTime(time: string | number | null, fallback: string) {
 export default async function PlatformAdminPage() {
   const admin = await platformAdmin();
   if (!admin) notFound();
-  const businesses = await listPlatformBusinesses();
+  const businesses = (await listPlatformBusinesses()).filter((entry) => entry.id !== "sample" || entry.email);
   const registered = businesses.filter(({ signup }) =>
     ["Signed in", "Account created", "Email verification pending", "Account restricted"].includes(signup),
   ).length;

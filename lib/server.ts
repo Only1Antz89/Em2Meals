@@ -26,6 +26,7 @@ export const config = () => {
   // through indirectly can leave serverless functions with an empty shim.
   return {
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    EM2_MANUAL_ACCOUNTS: process.env.EM2_MANUAL_ACCOUNTS,
     CRON_SECRET: process.env.CRON_SECRET,
     // DVLA Vehicle Enquiry Service key, for number plate lookups.
     DVLA_API_KEY: process.env.DVLA_API_KEY,
@@ -320,7 +321,7 @@ export function integrationStatus() {
     dvla: !!c.DVLA_API_KEY,
     email: !!((c.RESEND_API_KEY || c.SMTP2GO_API_KEY) && c.EMAIL_FROM),
     owner: !!(c.OWNER_EMAILS || c.OWNER_IDS),
-    accounts: authMode() === "password" && !!c.BETTER_AUTH_SECRET,
+    accounts: authMode() === "password" && !!c.BETTER_AUTH_SECRET && c.EM2_MANUAL_ACCOUNTS !== "1",
   };
 }
 export async function jsonBody(req: Request) {

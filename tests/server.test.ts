@@ -817,7 +817,7 @@ test("demo identity uses only its saved workspace and cannot call live send or u
     assert.equal((await getState(new Request("http://localhost/api/admin/state?mode=live"))).status, 403);
     const own = await getState(new Request("http://localhost/api/admin/state"));
     assert.equal(own.status, 200);
-    const sample = await own.json();
+    const sample = (await own.json()) as { revision: number; enquiries: unknown[]; state: State };
     assert.notEqual(sample.revision, 25);
     assert.equal(sample.enquiries.length, 0);
     assert.ok(sample.state.recipes.length > 0);
@@ -845,7 +845,10 @@ test("welcome preview does not create a live link and active drafts require appr
   const fixture = {business:"Fork Goodness Baked",givenName:"Emma <test>",email:"owner@example.test"};
   const preview = workspaceWelcomeEmail(fixture);
   assert.match(preview.html,/Emma &lt;test&gt;/);
-  assert.doesNotMatch(preview.html,/href=/);
+  assert.doesNotMatch(preview.html,/href="(?!https:\/\/intaillium\.com\/")/);
+  assert.match(preview.html,/cid:intaillium@em2/);
+  assert.equal(preview.inlineImages[0].cid, "intaillium@em2");
+  assert.match(workspaceWelcomeEmail({...fixture,now:new Date("2026-12-08T00:00:00Z")}).html,/2025–2026 IntAillium Ltd/);
   assert.throws(() => workspaceWelcomeEmail({...fixture,setupUrl:"https://example.com/password"}), /approved/);
   assert.match(workspaceWelcomeEmail({...fixture,setupUrl:"https://accounts.example.test/setup?ticket=local",approvedSetupOrigin:"https://accounts.example.test"}).html,/Set my password/);
 });

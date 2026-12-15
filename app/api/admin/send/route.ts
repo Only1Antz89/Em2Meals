@@ -18,7 +18,8 @@ import { z } from "zod";
 export async function POST(req: Request) {
   let locked: string | undefined;
   try {
-    await requireAccess("crm");
+    const user = await requireAccess("crm");
+    if (user.workspace !== "live") return errorResponse(new Error("This operation is unavailable in the demo workspace"), 403);
     sameOrigin(req);
     const { draftId, mode } = z
       .object({

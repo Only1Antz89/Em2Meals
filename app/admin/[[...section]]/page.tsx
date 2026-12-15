@@ -2,6 +2,8 @@ import { requireChatGPTUser } from "@/app/chatgpt-auth";
 import { owner } from "@/lib/server";
 import { Brand } from "@/app/public-shell";
 import Admin from "@/app/admin/admin-client";
+import { platformAdmin } from "@/lib/platform-admin";
+import { workspaceNames } from "@/lib/workspace-access";
 import { authMode } from "@/lib/auth-mode";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -12,29 +14,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
-export default async function Page({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ mode?: string | string[] }>;
-}) {
-  const [{ section = [] }, query] = await Promise.all([params, searchParams]);
-  const requestedMode = Array.isArray(query.mode) ? query.mode[0] : query.mode;
-  const mode = requestedMode === "sample" ? "sample" : "live";
-  if (section[0] === "expiry") {
-    redirect(`/admin/inventory/storage-expiry?mode=${mode}`);
-  }
-  return <Gate section={section} initialMode={mode} />;
-}
-async function Gate({
-  section,
-  initialMode,
-}: {
-  section: string[];
-  initialMode: "live" | "sample";
-}) {
+export default async function Page({ params }: { params: Promise<{ section?: string[] }> }) {
+  const { section = [] } = await params;
   const signedIn = await requireChatGPTUser("/admin/" + section.join("/"));
+  if (!section.length && authMode() === "password" && await platformAdmin()) redirect("/platform-admin");
   const user = await owner();
   if (!user)
     return (
@@ -49,11 +32,12 @@ async function Gate({
         <Link href="/">Back to Fork Goodness Baked</Link>
       </main>
     );
+  if (section[0] === "expiry") redirect("/admin/inventory/storage-expiry");
   return (
     <>
       {authMode() === "demo" && (
         <div className="demo-access-banner" role="status">
-          Demo mode: owner authentication is temporarily disabled.
+          Local demonstration. Only sample records are available.
         </div>
       )}
       <Admin
@@ -62,7 +46,8 @@ async function Gate({
         displayName={user.displayName}
         role={user.role}
         authMode={authMode()}
-        initialMode={initialMode}
+        initialMode={user.workspace}
+        workspaceName={workspaceNames[user.workspace]}
       />
     </>
   );

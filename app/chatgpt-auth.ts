@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { currentUser } from "@clerk/nextjs/server";
+import { accountsReady, em2Accounts } from "@/lib/em2-auth";
 import { authMode } from "@/lib/auth-mode";
 
 export type ChatGPTUser = {
@@ -30,18 +30,12 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
       fullName: "Demo owner",
     };
   }
-  if (mode === "clerk") {
-    const user = await currentUser();
-    const email = user?.primaryEmailAddress?.emailAddress;
-    if (!user || !email) return null;
-    const fullName =
-      [user.firstName, user.lastName].filter(Boolean).join(" ") || null;
-    return {
-      userId: user.id,
-      displayName: fullName || email,
-      email,
-      fullName,
-    };
+  if (mode === "password") {
+    if (!accountsReady()) return null;
+    const session = await em2Accounts().auth.api.getSession({ headers: await headers() });
+    const user = session?.user;
+    if (!user?.emailVerified || user.banned || !user.email) return null;
+    return { userId: user.id, displayName: user.name || user.email, email: user.email, fullName: user.name || null };
   }
 
   const requestHeaders = await headers();
@@ -75,14 +69,14 @@ export async function requireChatGPTUser(
 
 export function chatGPTSignInPath(returnTo: string): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
-  if (authMode() === "clerk")
+  if (authMode() === "password")
     return `/sign-in?redirect_url=${encodeURIComponent(safeReturnTo)}`;
   return `${SIGN_IN_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
 }
 
 export function chatGPTSignOutPath(returnTo = "/"): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
-  if (authMode() === "clerk")
+  if (authMode() === "password")
     return `/sign-out?redirect_url=${encodeURIComponent(safeReturnTo)}`;
   return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
 }

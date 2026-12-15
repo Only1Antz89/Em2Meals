@@ -41,7 +41,7 @@ export type Ops = {
   // The signed-in person's role and sign-in method.
   role: Role;
   email: string;
-  authMode: "demo" | "clerk" | "chatgpt";
+  authMode: "demo" | "password" | "chatgpt";
 };
 
 export const Context = createContext<Ops>(null!);

@@ -119,7 +119,7 @@ export function Footer() {
         </span>
         <div>
           <Link href="/privacy">Privacy</Link>
-          <Link href="/admin">Owner dashboard</Link>
+          <Link href="/admin">EM² log in</Link>
         </div>
       </div>
     </footer>

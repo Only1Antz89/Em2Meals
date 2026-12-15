@@ -1,6 +1,7 @@
 import { getDb } from "@/db";
 import { getChatGPTUser, type ChatGPTUser } from "@/app/chatgpt-auth";
 import { authMode } from "./auth-mode";
+import type { WorkspaceId } from "./workspace-access";
 import {
   can,
   isRole,
@@ -13,6 +14,7 @@ import {
 
 export type Member = ChatGPTUser & {
   role: Role;
+  workspace: WorkspaceId;
   // Where the role comes from: the deployment's owner list, the team list in
   // Settings, or demo mode (no sign-in at all).
   source: "deployment" | "team" | "demo";
@@ -92,9 +94,12 @@ function listSetting(value: string | undefined, lower = false) {
 export function deploymentOwners(c: {
   OWNER_EMAILS?: string;
   OWNER_IDS?: string;
+  WORKSPACE_OWNER_EMAIL?: string;
+  EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string;
 }) {
   return {
-    emails: listSetting(c.OWNER_EMAILS, true),
+    emails: [...new Set(listSetting([c.OWNER_EMAILS, c.WORKSPACE_OWNER_EMAIL].filter(Boolean).join(","), true))]
+      .filter((email) => email !== c.EM2_PENDING_OWNER_PREVIOUS_EMAIL?.trim().toLowerCase()),
     ids: listSetting(c.OWNER_IDS),
   };
 }
@@ -179,16 +184,18 @@ const SEEN_INTERVAL_MS = 10 * 60 * 1000;
 // The signed-in person and their role, or null when they have no access.
 export async function resolveMember(
   user: ChatGPTUser | null,
-  c: { OWNER_EMAILS?: string; OWNER_IDS?: string },
+  c: { OWNER_EMAILS?: string; OWNER_IDS?: string; WORKSPACE_OWNER_EMAIL?: string; EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string; DEMO_OWNER_EMAIL?: string },
 ): Promise<Member | null> {
   if (!user) return null;
-  if (authMode() === "demo") return { ...user, role: "owner", source: "demo" };
+  if (authMode() === "demo") return { ...user, role: "owner", source: "demo", workspace: "sample" };
   const owners = deploymentOwners(c);
-  if (
-    owners.emails.includes(normaliseEmail(user.email)) ||
-    owners.ids.includes(user.userId)
-  )
-    return { ...user, role: "owner", source: "deployment" };
+  const email = normaliseEmail(user.email);
+  const liveOwner = owners.emails.includes(email) ||
+    (authMode() === "chatgpt" && owners.ids.includes(user.userId));
+  const demoOwner = !!c.DEMO_OWNER_EMAIL && normaliseEmail(c.DEMO_OWNER_EMAIL) === email;
+  if (demoOwner && liveOwner) return null;
+  if (demoOwner) return { ...user, role: "owner", source: "deployment", workspace: "sample" };
+  if (liveOwner) return { ...user, role: "owner", source: "deployment", workspace: "live" };
   const member = await findTeamMember(user.email);
   if (!member || member.status !== "active") return null;
   const now = Date.now();
@@ -208,12 +215,16 @@ export async function resolveMember(
     displayName: member.name || user.displayName,
     role: member.role,
     source: "team",
+    workspace: "live",
   };
 }
 
 export async function currentMember(c: {
   OWNER_EMAILS?: string;
   OWNER_IDS?: string;
+  WORKSPACE_OWNER_EMAIL?: string;
+  EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string;
+  DEMO_OWNER_EMAIL?: string;
 }) {
   return resolveMember(await getChatGPTUser(), c);
 }

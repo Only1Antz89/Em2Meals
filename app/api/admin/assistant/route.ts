@@ -26,6 +26,7 @@ export async function POST(req: Request) {
         venueOrderId: z.string().optional(),
       })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace) return errorResponse(new Error("Workspace access denied"), 403);
     await rateLimit(req, "assistant", 120);
     const s = visibleState((await loadState(p.mode)).state, user.role);
     if (p.venueOrderId) {

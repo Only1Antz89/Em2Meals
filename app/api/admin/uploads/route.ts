@@ -12,7 +12,8 @@ const IMAGE_TYPES = new Map([
 
 export async function POST(req: Request) {
   try {
-    await requireAccess("kitchen");
+    const user = await requireAccess("kitchen");
+    if (user.workspace !== "live") return errorResponse(new Error("This operation is unavailable in the demo workspace"), 403);
     sameOrigin(req);
     if (!process.env.BLOB_READ_WRITE_TOKEN)
       throw Error(

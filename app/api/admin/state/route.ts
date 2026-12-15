@@ -1,5 +1,6 @@
 import {
   requireAccess,
+  workspaceForRequest,
   importEnquiries,
   loadState,
   readEnquiries,
@@ -10,10 +11,8 @@ import { can, visibleState } from "@/lib/access";
 export async function GET(req: Request) {
   try {
     const user = await requireAccess("view");
-    const mode =
-      new URL(req.url).searchParams.get("mode") === "sample"
-        ? "sample"
-        : "live";
+    const mode = workspaceForRequest(user, new URL(req.url).searchParams.get("mode"));
+    if (!mode) return errorResponse(Error("Workspace access denied"), 403);
     if (mode === "live") await importEnquiries();
     const { state, revision } = await loadState(mode);
     return Response.json(

@@ -10,7 +10,7 @@ import { geocode, researchVenue, venueContext, venueMap, withWalking } from "@/l
 //   for orders is saved on the order by /api/admin/research.
 export async function POST(req: Request) {
   try {
-    await requireAccess("orders");
+    const user = await requireAccess("orders");
     sameOrigin(req);
     const p = z
       .object({
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
       })
       .refine((v) => v.query || v.orderId || v.base, "Enter a venue name or address")
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace) return errorResponse(new Error("Workspace access denied"), 403);
     if (p.base && !p.query && !p.orderId) {
       const { state } = await loadState(p.mode);
       const base = state.settings.kitchen ? await geocode(state.settings.kitchen).catch(() => null) : null;

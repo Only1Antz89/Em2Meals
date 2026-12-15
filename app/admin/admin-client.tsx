@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { SignOutButton } from "@clerk/nextjs";
+import { Em2SignOutButton } from "@/app/sign-in/sign-out-button";
 import { useCallback, useRef, useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -393,13 +393,15 @@ export default function Admin({
   role,
   authMode,
   initialMode = "live",
+  workspaceName,
 }: {
   section: string[];
   ownerEmail: string;
   displayName: string;
   role: Role;
-  authMode: "demo" | "clerk" | "chatgpt";
+  authMode: "demo" | "password" | "chatgpt";
   initialMode?: "live" | "sample";
+  workspaceName: string;
 }) {
   const [s, setS] = useState(emptyState()),
     [loaded, setLoaded] = useState(false),
@@ -787,12 +789,8 @@ export default function Admin({
                 <small>{ownerEmail}</small>
               </div>
             </a>
-            {authMode === "clerk" ? (
-              <SignOutButton redirectUrl="/">
-                <button className="signout" type="button">
-                  Sign out
-                </button>
-              </SignOutButton>
+            {authMode === "password" ? (
+              <Em2SignOutButton />
             ) : authMode === "chatgpt" ? (
               <a className="signout" href="/signout-with-chatgpt?return_to=/">
                 Sign out
@@ -814,18 +812,7 @@ export default function Admin({
               </span>
             </div>
             <div>
-              <a
-                className={"mode-link " + (mode === "live" ? "selected" : "")}
-                href={`/admin${section.length ? "/" + section.join("/") : ""}?mode=live`}
-              >
-                Live
-              </a>
-              <a
-                className={"mode-link " + (mode === "sample" ? "selected" : "")}
-                href={`/admin${section.length ? "/" + section.join("/") : ""}?mode=sample`}
-              >
-                Sample
-              </a>
+              <span className="mode-link selected">{workspaceName}</span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -845,7 +832,7 @@ export default function Admin({
             )}
             {mode === "sample" && (
               <div className="sample-banner">
-                Sample workspace — illustrative clients, prices and stock.
+                Juniper Table Catering is a fictional business with sample clients, prices and stock.
                 Changes here never affect live records.
               </div>
             )}

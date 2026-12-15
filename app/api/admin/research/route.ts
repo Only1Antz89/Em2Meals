@@ -45,6 +45,8 @@ export async function POST(req: Request) {
         refresh: z.boolean().optional(),
       })
       .parse(await jsonBody(req));
+    if (p.mode !== user.workspace)
+      return errorResponse(Error("Workspace access denied"), 403);
     const { state, revision } = await loadState(p.mode);
     const order = state.orders.find((o) => o.id === p.id),
       supplier = state.suppliers.find((s) => s.id === p.id);

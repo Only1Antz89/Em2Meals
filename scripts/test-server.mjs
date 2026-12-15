@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 await build({
   entryPoints: ["tests/server.test.ts", "tests/access.test.ts"],
   bundle: true,
+  external: ["@vercel/blob"],
   platform: "node",
   format: "esm",
   outdir: ".sites-runtime/tests",
@@ -16,9 +17,9 @@ await build({
           { filter: /^(cloudflare:workers|@\/app\/chatgpt-auth)$/ },
           () => ({ path: resolve("tests/runtime-fixture.ts") }),
         );
-        // Team management talks to Clerk; tests use a local stand-in.
-        b.onResolve({ filter: /^@\/lib\/clerk-admin$/ }, () => ({
-          path: resolve("tests/clerk-admin-stub.ts"),
+        // Team management uses the test-only account delivery adapter.
+        b.onResolve({ filter: /^(@\/lib\/em2-auth|\.\/em2-auth)$/ }, () => ({
+          path: resolve("tests/em2-accounts-stub.ts"),
         }));
         // Route handlers run outside a Next.js request scope in unit tests.
         b.onResolve({ filter: /^next\/server$/ }, () => ({

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetDB, signInAs, env } from "./runtime-fixture";
-import { clerkCalls } from "./clerk-admin-stub";
+import { accountCalls } from "./em2-accounts-stub";
 import { emptyState, type State } from "../lib/domain";
 import { commitState, loadState } from "../lib/server";
 import {
@@ -198,42 +198,30 @@ test("nobody can lock themselves or a deployment owner out", async () => {
   assert.match((await json(deployment)).error, /OWNER_EMAILS/);
 });
 
-test("password reset links need Clerk and go to the right person", async () => {
+test("team password help emails only the registered address and never returns a reset token", async () => {
   resetDB();
   await add("chef@example.com", "kitchen");
   signInAs("owner@example.com");
   const off = await teamAction(post({ action: "reset", email: "chef@example.com" }));
   assert.equal(off.status, 400);
-  assert.match((await json(off)).error, /AUTH_MODE=clerk/);
-
-  const previous = {
-    mode: process.env.AUTH_MODE,
-    key: env.CLERK_SECRET_KEY,
-    smtp: env.SMTP2GO_API_KEY,
-  };
-  process.env.AUTH_MODE = "clerk";
-  env.CLERK_SECRET_KEY = "sk_test";
-  delete env.SMTP2GO_API_KEY;
+  assert.match((await json(off)).error, /not configured/);
+  const previous = process.env.AUTH_MODE;
+  process.env.AUTH_MODE = "password";
   try {
-    clerkCalls.length = 0;
+    accountCalls.length = 0;
     const r = await teamAction(post({ action: "reset", email: "chef@example.com" }));
     assert.equal(r.status, 200);
     const body = await json(r);
-    assert.match(body.link, /__clerk_ticket=/);
-    assert.deepEqual(clerkCalls, ["reset:chef@example.com"]);
-
-    const invite = await teamAction(
-      post({ action: "invite", email: "new@example.com", role: "viewer" }),
-    );
-    assert.match((await json(invite)).message, /invitation email/);
+    assert.equal(body.link, undefined);
+    assert.deepEqual(accountCalls, ["provision:chef@example.com", "mail:chef@example.com"]);
+    const invite = await teamAction(post({ action: "invite", email: "new@example.com", role: "viewer" }));
+    assert.match((await json(invite)).message, /setup email/);
     await teamAction(post({ action: "suspend", email: "new@example.com" }));
-    assert.ok(clerkCalls.includes("invite:new@example.com"));
-    assert.ok(clerkCalls.includes("revoke:new@example.com"));
+    assert.ok(accountCalls.includes("mail:new@example.com"));
+    assert.ok(accountCalls.includes("revoke:new@example.com"));
   } finally {
-    if (previous.mode === undefined) delete process.env.AUTH_MODE;
-    else process.env.AUTH_MODE = previous.mode;
-    env.CLERK_SECRET_KEY = previous.key;
-    env.SMTP2GO_API_KEY = previous.smtp;
+    if (previous === undefined) delete process.env.AUTH_MODE;
+    else process.env.AUTH_MODE = previous;
   }
 });
 

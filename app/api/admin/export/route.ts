@@ -1,5 +1,5 @@
 import {
-  requireAccess,
+  requireAccess, workspaceForRequest,
   loadState,
   readEnquiries,
   errorResponse,
@@ -9,9 +9,9 @@ import {
 // submissions) as a downloadable JSON file.
 export async function GET(req: Request) {
   try {
-    await requireAccess("data");
-    const mode =
-      new URL(req.url).searchParams.get("mode") === "sample" ? "sample" : "live";
+    const user = await requireAccess("data");
+    const mode = workspaceForRequest(user, new URL(req.url).searchParams.get("mode"));
+    if (!mode) return errorResponse(new Error("Workspace access denied"), 403);
     const { state, revision } = await loadState(mode);
     const exportedAt = new Date().toISOString();
     const body = JSON.stringify(

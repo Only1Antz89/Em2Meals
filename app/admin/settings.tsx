@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { UserProfile } from "@clerk/nextjs";
+
 import { CheckCircle2, Circle, Copy, KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Pick } from "@/components/form-controls";
@@ -245,7 +245,7 @@ type AccessEvent = {
 };
 type TeamData = {
   me: { email: string; source: string };
-  authMode: "demo" | "clerk" | "chatgpt";
+  authMode: "demo" | "password" | "chatgpt";
   accountService: boolean;
   emailReady: boolean;
   deploymentOwners: string[];
@@ -277,7 +277,7 @@ function when(value: string | null) {
 function TeamAccess() {
   const [data, setData] = useState<TeamData | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState<{ message: string; link?: string } | null>(
+  const [notice, setNotice] = useState<{ message: string } | null>(
     null,
   );
   const [working, setWorking] = useState(false);
@@ -313,12 +313,11 @@ function TeamAccess() {
       const j = (await r.json()) as {
         error?: string;
         message: string;
-        link?: string;
         members: TeamMember[];
         events: AccessEvent[];
       };
       if (!r.ok) throw Error(j.error);
-      setNotice({ message: j.message, link: j.link });
+      setNotice({ message: j.message });
       setData((d) => (d ? { ...d, members: j.members, events: j.events } : d));
       return true;
     } catch (e) {
@@ -476,7 +475,7 @@ function TeamAccess() {
           <p>
             <b>Sign-in is switched off (demo mode).</b> Anyone with the link can
             open this workspace as an owner, so roles below aren’t enforced yet.
-            Turn on Clerk sign-in to give each person their own login, password
+            Turn on EM² sign-in to give each person their own login, password
             and role. See Data &amp; services for the steps.
           </p>
         </div>
@@ -528,18 +527,7 @@ function TeamAccess() {
       {notice && (
         <div className="team-notice" role="status">
           <p>{notice.message}</p>
-          {notice.link && (
-            <div className="copy-link">
-              <input readOnly value={notice.link} aria-label="One-time sign-in link" />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void navigator.clipboard?.writeText(notice.link!)}
-              >
-                <Copy size={14} /> Copy
-              </Button>
-            </div>
-          )}
+
         </div>
       )}
       <Panel title="People with access">
@@ -552,7 +540,7 @@ function TeamAccess() {
           Owners listed as “Set in deployment” come from the OWNER_EMAILS
           setting and always keep owner access, so you can never be locked out.
           {!canReset &&
-            " Password reset links need Clerk sign-in to be switched on."}
+            " Password reset links need EM² sign-in to be switched on."}
         </p>
       </Panel>
       <Panel title="What each role can do">
@@ -633,23 +621,19 @@ function MyAccount() {
           </div>
         </dl>
       </Panel>
-      {authMode === "clerk" ? (
+      {authMode === "password" ? (
         <Panel title="Password & security">
           <p className="panel-note">
-            Change your password, add two-step verification or sign out other
-            devices. Forgotten your password? Sign out and choose “Forgot
-            password?” on the sign-in page.
+            To change your password, request a one-time link. Changing it signs out your other sessions.
           </p>
-          <div className="account-profile">
-            <UserProfile routing="hash" />
-          </div>
+          <a href="/forgot-password">Request a password link</a>
         </Panel>
       ) : (
         <Panel title="Password & security">
           <p className="panel-note">
             {authMode === "chatgpt"
               ? "You sign in with your ChatGPT account, so your password and security settings are managed there."
-              : "Sign-in is switched off in demo mode, so there’s no password to change. Once Clerk sign-in is turned on, each person gets their own login with password reset and two-step verification here."}
+              : "Sign-in is switched off in demo mode, so there’s no password to change. Once EM² sign-in is turned on, each person gets their own login with password reset here."}
           </p>
         </Panel>
       )}
@@ -664,9 +648,9 @@ function DataServices() {
     ["maps", "Google Maps", "Address lookup and traffic-aware driving estimates."],
     ["email", "Business email", "Resend or SMTP2GO delivery after review and an explicit send."],
     [
-      "clerk",
+      "accounts",
       "Accounts & passwords",
-      "Clerk sign-in: personal logins, invitations, password reset and two-step verification.",
+      "EM² sign-in: personal logins, invitations, password reset.",
     ],
   ];
   return (
@@ -677,8 +661,8 @@ function DataServices() {
           <Tag tone={authMode === "demo" ? "amber" : "green"}>
             {authMode === "demo"
               ? "Sign-in off"
-              : authMode === "clerk"
-                ? "Clerk sign-in"
+              : authMode === "password"
+                ? "EM² sign-in"
                 : "ChatGPT sign-in"}
           </Tag>
         }
@@ -689,24 +673,15 @@ function DataServices() {
               The workspace is open to anyone with the link. To turn on
               personal logins with roles and password reset:
             </p>
-            <ol className="setup-list">
-              <li>Create a free application at clerk.com with email and password sign-in.</li>
-              <li>
-                In the Vercel project settings add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-                and CLERK_SECRET_KEY from Clerk.
-              </li>
-              <li>Set OWNER_EMAILS to your own email address so you’re always an owner.</li>
-              <li>Change AUTH_MODE from demo to clerk and redeploy.</li>
-              <li>Add the rest of the team from Settings → Team &amp; access.</li>
-            </ol>
+            <p>Ask the platform administrator to configure password sign-in and invite real users.</p>
           </div>
         ) : (
           <p className="panel-note">
             Every request checks the person’s role on the server, so changes to
             someone’s access apply straight away.
-            {authMode === "clerk" &&
-              !integrations.clerk &&
-              " Add CLERK_SECRET_KEY to the deployment settings to send invitations and password reset links."}
+            {authMode === "password" &&
+              !integrations.accounts &&
+              " Account delivery is not configured. Contact the platform administrator."}
           </p>
         )}
       </Panel>

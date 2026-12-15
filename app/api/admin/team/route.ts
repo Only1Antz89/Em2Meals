@@ -7,6 +7,7 @@ import {
   requireAccess,
   sameOrigin,
 } from "@/lib/server";
+import { platformAdministratorEmails } from "@/lib/workspace-access";
 import { authMode } from "@/lib/auth-mode";
 import { normaliseEmail, roleInfo, roles } from "@/lib/access";
 import {
@@ -17,12 +18,13 @@ import {
   listTeamMembers,
   recordAccessEvent,
 } from "@/lib/team";
-import { emailProvider, sendEmail } from "@/lib/email";
+import { emailProvider } from "@/lib/email";
+import { accountsReady, accountMetadata, provisionAccount, sendSetupOrReset, revokeAccountSessions } from "@/lib/em2-auth";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
-function clerkReady() {
-  return authMode() === "clerk" && !!config().CLERK_SECRET_KEY;
+function passwordReady() {
+  return authMode() === "password" && config().EM2_MANUAL_ACCOUNTS !== "1" && accountsReady() && !!(emailProvider(config()) && config().EMAIL_FROM);
 }
 
 // Team access for the Settings page. Owners only.
@@ -34,7 +36,7 @@ export async function GET() {
       {
         me: { email: normaliseEmail(me.email), source: me.source },
         authMode: authMode(),
-        accountService: clerkReady(),
+        accountService: passwordReady(),
         emailReady: !!(emailProvider(c) && c.EMAIL_FROM),
         deploymentOwners: deploymentOwners(c).emails,
         members: await listTeamMembers(),
@@ -74,6 +76,10 @@ export async function POST(req: Request) {
     const p = body.parse(await jsonBody(req));
     const c = config();
     const actor = normaliseEmail(me.email);
+    if (platformAdministratorEmails(c.PLATFORM_ADMIN_EMAILS).includes(p.email))
+      return errorResponse(new Error("Platform administrators are not managed by workspace teams"), 403);
+    if (c.DEMO_OWNER_EMAIL && normaliseEmail(c.DEMO_OWNER_EMAIL) === p.email)
+      return errorResponse(new Error("That address is assigned to the separate demo workspace"), 403);
     const now = new Date().toISOString();
     const owners = deploymentOwners(c).emails;
     const db = getDb();
@@ -89,7 +95,6 @@ export async function POST(req: Request) {
       );
     const existing = await findTeamMember(p.email);
     let message = "";
-    let link: string | undefined;
 
     switch (p.action) {
       case "invite": {
@@ -108,28 +113,18 @@ export async function POST(req: Request) {
           .bind(p.email, p.name, p.role, actor, now, now)
           .run();
         message = `${p.email} added as ${roleInfo[p.role].label}.`;
-        if (clerkReady()) {
-          const { inviteToClerk } = await import("@/lib/clerk-admin");
+        if (passwordReady()) {
           try {
-            const result = await inviteToClerk(
-              p.email,
-              new URL("/sign-up", req.url).toString(),
-            );
-            message +=
-              result === "exists"
-                ? " They already have an account, so they can sign in now."
-                : " An invitation email to create their account is on its way.";
-          } catch (error) {
-            console.error("Clerk invitation failed", error);
-            message +=
-              " The invitation email couldn't be sent, so ask them to create an account at the sign-up page.";
+            const result = await provisionAccount(p.email, p.name || p.email);
+            const account = await accountMetadata(p.email);
+            if (result === "created" || !account?.emailVerified) {
+              await sendSetupOrReset(p.email);
+              message += " A setup email is on its way.";
+            } else message += " They can sign in to their existing account.";
+          } catch {
+            message += " The account email couldn’t be sent. Try sending a password link again from Team & access.";
           }
-        } else if (authMode() === "demo") {
-          message +=
-            " Sign-in is switched off in demo mode, so this takes effect once proper sign-in is turned on.";
-        } else {
-          message += " They can sign in now with this email address.";
-        }
+        } else message += " Account email is not configured yet.";
         await recordAccessEvent({
           actor,
           action: "invite",
@@ -200,63 +195,17 @@ export async function POST(req: Request) {
           throw Error("Team member not found");
         if (existing?.status === "suspended")
           throw Error("Reactivate this person before sending a reset link.");
-        if (!clerkReady())
-          throw Error(
-            authMode() === "clerk"
-              ? "Add CLERK_SECRET_KEY to the deployment settings to send reset links."
-              : "Passwords are managed by your sign-in service. Turn on Clerk sign-in (AUTH_MODE=clerk) to reset passwords from here.",
-          );
-        const { clerkSignInLink } = await import("@/lib/clerk-admin");
-        const url = await clerkSignInLink(p.email, new URL(req.url).origin);
-        if (!url)
-          throw Error(
-            "This person hasn't created their account yet. Ask them to sign up with this email address.",
-          );
-        const provider = emailProvider(c);
-        let emailed = false;
-        if (provider && c.EMAIL_FROM) {
-          try {
-            await sendEmail({
-              provider,
-              sender: c.EMAIL_FROM,
-              to: [p.email],
-              subject: "Reset your Em2 workspace password",
-              text: [
-                "Hello,",
-                "",
-                "Use this one-time link to sign in to the Em2 workspace. It works once and expires in 24 hours.",
-                "",
-                url,
-                "",
-                "Once you're signed in you'll land on My account, where you can set a new password.",
-                "",
-                "If you didn't expect this email you can ignore it.",
-              ].join("\n"),
-            });
-            emailed = true;
-          } catch (error) {
-            console.error("Reset link email failed", error);
-          }
-        }
-        if (emailed) message = `A reset link has been emailed to ${p.email}.`;
-        else {
-          link = url;
-          message =
-            "Email isn't available, so copy this one-time link and send it to them yourself. It expires in 24 hours.";
-        }
-        await recordAccessEvent({
-          actor,
-          action: "reset",
-          target: p.email,
-          detail: emailed ? "Emailed" : "Link shown to owner",
-        });
+        if (!passwordReady()) throw Error("EM² password email is not configured.");
+        await provisionAccount(p.email, existing?.name || p.email);
+        await sendSetupOrReset(p.email);
+        message = "A password link was sent to their registered email.";
+        await recordAccessEvent({ actor, action: "reset", target: p.email, detail: "Emailed owner-only password link" });
         break;
       }
     }
     return Response.json(
       {
         message,
-        link,
         members: await listTeamMembers(),
         events: await listAccessEvents(),
       },
@@ -268,12 +217,7 @@ export async function POST(req: Request) {
 }
 
 async function signOutEverywhere(email: string) {
-  if (!clerkReady()) return;
-  try {
-    const { revokeClerkSessions } = await import("@/lib/clerk-admin");
-    await revokeClerkSessions(email);
-  } catch (error) {
-    // Access is refused on every request anyway; this only ends open sessions.
-    console.error("Couldn't sign out sessions", error);
-  }
+  if (authMode() !== "password" || !accountsReady()) return;
+  try { await revokeAccountSessions(email); }
+  catch { console.error("EM² account session revocation failed"); }
 }

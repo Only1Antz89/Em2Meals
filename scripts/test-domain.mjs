@@ -6,6 +6,7 @@ const tests = ["domain", "ingredient-reference", "autosous"];
 await build({
   entryPoints: tests.map((name) => `tests/${name}.test.ts`),
   bundle: true,
+  external: ["better-auth", "better-auth/*", "pg"],
   platform: "node",
   format: "esm",
   outdir: ".sites-runtime/tests",

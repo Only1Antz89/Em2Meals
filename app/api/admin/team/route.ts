@@ -24,7 +24,7 @@ import { accountsReady, accountMetadata, provisionAccount, sendSetupOrReset, rev
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
 function passwordReady() {
-  return authMode() === "password" && accountsReady() && !!(emailProvider(config()) && config().EMAIL_FROM);
+  return authMode() === "password" && config().EM2_MANUAL_ACCOUNTS !== "1" && accountsReady() && !!(emailProvider(config()) && config().EMAIL_FROM);
 }
 
 // Team access for the Settings page. Owners only.

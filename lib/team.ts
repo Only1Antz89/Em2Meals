@@ -95,9 +95,11 @@ export function deploymentOwners(c: {
   OWNER_EMAILS?: string;
   OWNER_IDS?: string;
   WORKSPACE_OWNER_EMAIL?: string;
+  EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string;
 }) {
   return {
-    emails: [...new Set(listSetting([c.OWNER_EMAILS, c.WORKSPACE_OWNER_EMAIL].filter(Boolean).join(","), true))],
+    emails: [...new Set(listSetting([c.OWNER_EMAILS, c.WORKSPACE_OWNER_EMAIL].filter(Boolean).join(","), true))]
+      .filter((email) => email !== c.EM2_PENDING_OWNER_PREVIOUS_EMAIL?.trim().toLowerCase()),
     ids: listSetting(c.OWNER_IDS),
   };
 }
@@ -182,7 +184,7 @@ const SEEN_INTERVAL_MS = 10 * 60 * 1000;
 // The signed-in person and their role, or null when they have no access.
 export async function resolveMember(
   user: ChatGPTUser | null,
-  c: { OWNER_EMAILS?: string; OWNER_IDS?: string; WORKSPACE_OWNER_EMAIL?: string; DEMO_OWNER_EMAIL?: string },
+  c: { OWNER_EMAILS?: string; OWNER_IDS?: string; WORKSPACE_OWNER_EMAIL?: string; EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string; DEMO_OWNER_EMAIL?: string },
 ): Promise<Member | null> {
   if (!user) return null;
   if (authMode() === "demo") return { ...user, role: "owner", source: "demo", workspace: "sample" };
@@ -221,6 +223,7 @@ export async function currentMember(c: {
   OWNER_EMAILS?: string;
   OWNER_IDS?: string;
   WORKSPACE_OWNER_EMAIL?: string;
+  EM2_PENDING_OWNER_PREVIOUS_EMAIL?: string;
   DEMO_OWNER_EMAIL?: string;
 }) {
   return resolveMember(await getChatGPTUser(), c);

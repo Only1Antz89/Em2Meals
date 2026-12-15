@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Em2SignOutButton } from "@/app/sign-in/sign-out-button";
 import { notFound } from "next/navigation";
 import { listPlatformBusinesses, platformAdmin } from "@/lib/platform-admin";
+import { ownerInviteSettings } from "@/lib/platform-owner-invite";
+import { PendingOwnerInvite } from "./pending-owner-invite";
 import { ResetInstructions } from "./reset-instructions";
 import "./platform-admin.css";
 
@@ -20,10 +22,13 @@ function formatTime(time: string | number | null, fallback: string) {
 export default async function PlatformAdminPage() {
   const admin = await platformAdmin();
   if (!admin) notFound();
-  const businesses = await listPlatformBusinesses();
+  const businesses = (await listPlatformBusinesses()).filter((entry) => entry.id !== "sample" || entry.email);
   const registered = businesses.filter(({ signup }) =>
     ["Signed in", "Account created", "Email verification pending", "Account restricted"].includes(signup),
   ).length;
+  const invite = ownerInviteSettings();
+  const live = businesses.find(({ id }) => id === "live");
+  const canInvite = invite && ["Not registered", "Email verification pending"].includes(live?.signup ?? "");
   const unknown = businesses.some(({ signup }) => signup === "Status unverified");
   return (
     <main className="pa-shell">
@@ -52,6 +57,7 @@ export default async function PlatformAdminPage() {
         </section>
         <section className="pa-card pa-support" aria-labelledby="pa-support">
           <div className="pa-section-head"><p className="pa-eyebrow">Account support</p><h2 id="pa-support">Password reset</h2><p>Direct the owner to sign in with their registered email and choose <strong>Forgot password?</strong>. They complete verification themselves. Admins never need an owner’s password or verification code.</p></div>
+          {canInvite && <PendingOwnerInvite address={invite.email} previous={live?.signup === "Not registered" ? invite.previous : ""} />}
           <div className="pa-actions"><Link href="/sign-in" className="pa-button">Open sign-in</Link><ResetInstructions /></div>
         </section>
       </div>

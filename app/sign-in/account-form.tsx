@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-export function AccountForm({ mode, redirectTo = "/admin", token }: {
-  mode: "sign-in" | "forgot" | "reset"; redirectTo?: string; token?: string;
+export function AccountForm({ mode, redirectTo = "/admin", token, manual = false }: {
+  mode: "sign-in" | "forgot" | "reset"; redirectTo?: string; token?: string; manual?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +32,7 @@ export function AccountForm({ mode, redirectTo = "/admin", token }: {
       if (response.status === 429) { setError("Too many attempts. Wait a few minutes and try again."); return; }
       if (response.status >= 500) { setError("Sign-in is temporarily unavailable. Please try again later."); return; }
       if (!response.ok) {
-        setError(mode === "sign-in" ? "We couldn’t sign you in. Check your email and password, or reset your password."
+        setError(mode === "sign-in" ? "We couldn’t sign you in. Check your email and password, or ask for sign-in help."
           : mode === "reset" ? "This link is invalid or has expired. Request a fresh one." : "We couldn’t process the request. Please try again.");
         return;
       }
@@ -46,13 +46,13 @@ export function AccountForm({ mode, redirectTo = "/admin", token }: {
   return <div className="em2-account">
     <h1 className="em2-login-title">{heading}</h1>
     <p className="em2-login-subtitle">{subtitle}</p>
-    {mode === "reset" && !token ? <p role="alert">This link is invalid or has expired. <Link href="/forgot-password">Request a new one.</Link></p>
+    {mode === "reset" && !token ? <p role="alert">This link is invalid or has expired. {manual ? "Ask your EM² administrator for a new link." : <Link href="/forgot-password">Request a new one.</Link>}</p>
       : sent ? <p role="status">If your account exists, a password link is on its way. Check your inbox and spam folder.</p>
       : <form onSubmit={submit}>
           {mode !== "reset" && <><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="username" required maxLength={254} placeholder="you@yourbusiness.com" /></>}
           {mode !== "forgot" && <><label htmlFor="password">{mode === "reset" ? "New password" : "Password"}</label><input id="password" name="password" type="password" required minLength={mode === "reset" ? 12 : undefined} maxLength={128} autoComplete={mode === "reset" ? "new-password" : "current-password"} /></>}
           {mode === "reset" && <><label htmlFor="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></>}
-          {mode === "sign-in" && <Link className="em2-account__forgot" href="/forgot-password">Forgot password?</Link>}
+          {mode === "sign-in" && (manual ? <Link className="em2-account__forgot" href="/forgot-password">Need help signing in?</Link> : <Link className="em2-account__forgot" href="/forgot-password">Forgot password?</Link>)}
           {error && <p className="em2-account__error" role="alert">{error}</p>}
           <button className="em2-login-primary" type="submit" disabled={busy}>
             {busy ? "Please wait…" : mode === "sign-in" ? "Sign in" : mode === "forgot" ? "Email a reset link" : "Save password"}

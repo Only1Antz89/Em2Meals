@@ -1223,7 +1223,16 @@ function Recipes() {
           if (!o) setEditing(undefined);
         }}
       >
-        <DialogContent className="recipe-editor-dialog" showCloseButton={false}>
+        <DialogContent
+          className="recipe-editor-dialog"
+          showCloseButton={false}
+          onEscapeKeyDown={(event) => {
+            // Escape in an open ingredient list closes the list, not the editor.
+            const target = event.target;
+            if (target instanceof Element && target.closest("[data-escape-closes-list='true']"))
+              event.preventDefault();
+          }}
+        >
           <DialogTitle className="sr-only">{editing ? "Edit recipe" : "Create recipe"}</DialogTitle>
           {editorOpen ? <RecipeEditor initial={editing} onClose={() => setEditing(undefined)} /> : null}
         </DialogContent>

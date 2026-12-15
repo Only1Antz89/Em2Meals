@@ -69,6 +69,9 @@ test("role permissions follow the documented matrix", () => {
   assert.equal(commandPermission("stage", { status: "cooked" }), "kitchen");
   assert.equal(commandPermission("stage", { status: "confirmed" }), "orders");
   assert.equal(commandPermission("stage", { status: "cancelled" }), "orders");
+  assert.equal(commandPermission("ingredient-archive"), "kitchen");
+  assert.equal(commandPermission("recipe-archive"), "kitchen");
+  assert.equal(commandPermission("supplier-archive"), "finance");
   assert.equal(commandPermission("invoice-issue"), "finance");
   assert.equal(commandPermission("menu-publish"), "menu-publish");
   assert.equal(commandPermission("customer-erase"), "data");

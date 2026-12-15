@@ -84,8 +84,10 @@ export function can(role: Role | null | undefined, permission: Permission) {
 
 const kitchenCommands = new Set([
   "ingredient",
+  "ingredient-archive",
   "recipe",
   "recipe-save",
+  "recipe-archive",
   "allergy-review",
   "stock-receive",
   "stock-adjust",
@@ -127,6 +129,7 @@ const financeCommands = new Set([
   "purchase",
   "purchase-confirm",
   "supplier",
+  "supplier-archive",
   "supplier-note",
   "invoice-edit",
   "invoice-issue",

@@ -20,14 +20,16 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Field, Notes, Pick } from "@/components/form-controls";
+import { Pick } from "@/components/form-controls";
 import { IngredientName } from "./ingredient-name";
 import { Panel, GridTable, Tag, draftFields } from "./admin-client";
+import { OrderFormDialog } from "./order-form-dialog";
 import { useOps } from "./ops-context";
 import { DeleteEnquiry } from "./privacy-actions";
 import {
   money,
-  recipeCost,
+  orderCostSummary,
+  recipeCostSummary,
   needs,
   stages,
   type Order,
@@ -49,7 +51,6 @@ export default function OrderPanel({ orderId }: { orderId: string }) {
         <a href={href("orders")}>Back to orders</a>
       </Panel>
     );
-  const order = o;
   const safe = async (fn: () => Promise<unknown>) => {
     setError("");
     try {
@@ -68,15 +69,8 @@ export default function OrderPanel({ orderId }: { orderId: string }) {
   const required = needs(s, o);
   const quote = o.quotes.at(-1);
   const net = quote?.net || 0;
-  const cost =
-    o.costSnapshot?.total ??
-    o.items.reduce(
-      (sum, l) =>
-        sum +
-        Math.round(recipeCost(s, s.recipes.find((r) => r.id === l.recipeId)!)) *
-          l.quantity,
-      0,
-    );
+  const costSummary = orderCostSummary(s, o);
+  const cost = o.costSnapshot?.total ?? Math.round(costSummary.cost);
   const next =
     o.status === "confirmed" || o.status === "ingredients needed"
       ? "ingredients ready"
@@ -277,6 +271,17 @@ export default function OrderPanel({ orderId }: { orderId: string }) {
               <strong>{quote ? money(net - cost) : "—"}</strong>
             </div>
           </div>
+          {!o.costSnapshot && costSummary.missingPriceCount > 0 && (
+            <p className="panel-note cost-incomplete" role="status">
+              Price needed for {costSummary.missingPriceCount}{" "}
+              {costSummary.missingPriceCount === 1
+                ? "ingredient"
+                : "ingredients"}{" "}
+              ({costSummary.missingIngredientNames.join(", ")}). Estimated cost
+              is incomplete.{" "}
+              <a href={href("inventory/ingredients")}>Update prices →</a>
+            </p>
+          )}
           <GridTable
             heads={["Version", "Net", "VAT rate", "VAT amount", "Total"]}
             rows={o.quotes.map((q) => [
@@ -320,7 +325,7 @@ export default function OrderPanel({ orderId }: { orderId: string }) {
           rows={o.items.map((item) => {
             const r = s.recipes.find((r) => r.id === item.recipeId)!;
             const snap = o.costSnapshot?.items.find((i) => i.recipeId === r.id);
-            const unit = snap?.unitCost ?? Math.round(recipeCost(s, r));
+            const unit = snap?.unitCost ?? Math.round(recipeCostSummary(s, r).cost);
             return [
               <details key="cell-0">
                 <summary>
@@ -579,234 +584,11 @@ export default function OrderPanel({ orderId }: { orderId: string }) {
           </Button>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <OrderFormDialog
         open={!!edit}
-        onOpenChange={(v) => {
-          if (!v) setEdit(null);
-        }}
-      >
-        <DialogContent className="editor-dialog">
-          <DialogHeader>
-            <DialogTitle>Edit order details & meals</DialogTitle>
-            <DialogDescription>
-              Changes require a new dietary review and quote acceptance.
-            </DialogDescription>
-          </DialogHeader>
-          {edit && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void safe(async () => {
-                  await run("order", {
-                    orderId: order.id,
-                    details: edit.details,
-                    items: edit.items,
-                  });
-                  setEdit(null);
-                });
-              }}
-            >
-              <div className="form-grid">
-                {[
-                  ["name", "Contact name", "text"],
-                  ["company", "Company", "text"],
-                  ["email", "Email", "email"],
-                  ["phone", "Phone", "tel"],
-                  ["date", "Event date", "date"],
-                  ["attendees", "Attendees", "number"],
-                  ["arrivalTime", "Food arrival", "time"],
-                  ["eventTime", "Event start", "time"],
-                  ["eventEndTime", "Event end", "time"],
-                  ["venue", "Venue", "text"],
-                  ["address", "Address", "text"],
-                  ["postcode", "Postcode", "text"],
-                  ["locality", "Locality", "text"],
-                ].map(([k, label, type]) => {
-                  const detailsRecord = edit.details as unknown as Record<string, string | number | undefined>;
-                  return (
-                    <Field
-                      key={k}
-                      label={label}
-                      type={type}
-                      value={detailsRecord[k] ?? ""}
-                      onChange={(v) =>
-                        setEdit({
-                          ...edit,
-                          details: {
-                            ...edit.details,
-                            [k]: type === "number" ? Number(v) : v,
-                          },
-                        })
-                      }
-                    />
-                  );
-                })}
-                {[
-                  ["requests", "Requested food / theme"],
-                  ["dietary", "Dietary requirements"],
-                  ["access", "Building access"],
-                  ["unknownDetails", "Outstanding details"],
-                ].map(([k, label]) => {
-                  const detailsRecord = edit.details as unknown as Record<string, string | undefined>;
-                  return (
-                    <Notes
-                      key={k}
-                      label={label}
-                      value={detailsRecord[k] || ""}
-                      onChange={(v) =>
-                        setEdit({ ...edit, details: { ...edit.details, [k]: v } })
-                      }
-                    />
-                  );
-                })}
-              </div>
-              <h3 className="editor-subtitle">Meals & quantities</h3>
-              {edit.items.map((item, i) => (
-                <div className="attendee-row" key={i}>
-                  <Pick
-                    label="Recipe / variant"
-                    value={item.recipeId}
-                    options={s.recipes.map((r) => ({
-                      value: r.id,
-                      label: `${r.name} · ${r.variant}`,
-                    }))}
-                    onChange={(v) =>
-                      setEdit({
-                        ...edit,
-                        items: edit.items.map((x, j) =>
-                          i === j ? { ...x, recipeId: v } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <Field
-                    label="Portions"
-                    type="number"
-                    min={1}
-                    value={item.quantity}
-                    onChange={(v) =>
-                      setEdit({
-                        ...edit,
-                        items: edit.items.map((x, j) =>
-                          i === j ? { ...x, quantity: Number(v) } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      setEdit({
-                        ...edit,
-                        items: edit.items.filter((_, j) => i !== j),
-                      })
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setEdit({
-                    ...edit,
-                    items: [...edit.items, { recipeId: "", quantity: 1 }],
-                  })
-                }
-              >
-                Add meal
-              </Button>
-              <h3 className="editor-subtitle">Guest requirements</h3>
-              {edit.details.requirements.map((r, i) => (
-                <div className="attendee-row" key={i}>
-                  <Field
-                    label="Guest reference"
-                    value={r.reference}
-                    onChange={(v) =>
-                      setEdit({
-                        ...edit,
-                        details: {
-                          ...edit.details,
-                          requirements: edit.details.requirements.map((x, j) =>
-                            i === j ? { ...x, reference: v } : x,
-                          ),
-                        },
-                      })
-                    }
-                  />
-                  <Field
-                    label="Requirement"
-                    value={r.requirements}
-                    onChange={(v) =>
-                      setEdit({
-                        ...edit,
-                        details: {
-                          ...edit.details,
-                          requirements: edit.details.requirements.map((x, j) =>
-                            i === j ? { ...x, requirements: v } : x,
-                          ),
-                        },
-                      })
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() =>
-                      setEdit({
-                        ...edit,
-                        details: {
-                          ...edit.details,
-                          requirements: edit.details.requirements.filter(
-                            (_, j) => i !== j,
-                          ),
-                        },
-                      })
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setEdit({
-                    ...edit,
-                    details: {
-                      ...edit.details,
-                      requirements: [
-                        ...edit.details.requirements,
-                        {
-                          reference: "",
-                          requirements: "",
-                          meal: "",
-                          reviewed: false,
-                        },
-                      ],
-                    },
-                  })
-                }
-              >
-                Add guest
-              </Button>
-              {error && (
-                <p role="alert" className="error-message">
-                  {error}
-                </p>
-              )}
-              <div className="form-actions">
-                <span />
-                <Button disabled={busy}>Save order</Button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+        order={edit}
+        onClose={() => setEdit(null)}
+      />
     </>
   );
 }

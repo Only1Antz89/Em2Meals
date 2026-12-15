@@ -143,10 +143,12 @@ export default function WasteReports() {
                     label: "Ingredient",
                     options: [
                       { value: "", label: "Not applicable" },
-                      ...s.ingredients.map((i) => ({
-                        value: i.id,
-                        label: i.name,
-                      })),
+                      ...s.ingredients
+                        .filter((i) => !i.archived)
+                        .map((i) => ({
+                          value: i.id,
+                          label: i.name,
+                        })),
                     ],
                   },
                   {
@@ -154,7 +156,9 @@ export default function WasteReports() {
                     label: "Recipe",
                     options: [
                       { value: "", label: "Not applicable" },
-                      ...s.recipes.map((i) => ({ value: i.id, label: i.name })),
+                      ...s.recipes
+                        .filter((i) => !i.archived)
+                        .map((i) => ({ value: i.id, label: i.name })),
                     ],
                   },
                   {

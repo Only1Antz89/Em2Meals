@@ -71,10 +71,12 @@ import {
   type Recipe,
 } from "@/lib/domain";
 import OrderPanel from "./order-panel";
+import { OrderFormDialog } from "./order-form-dialog";
 import MenuStudio from "./menu-studio";
 import BusinessHub from "./business-hub";
 import WasteReports from "./waste-reports";
 import CRM from "./crm";
+import { IngredientsRegister } from "./ingredients-panel";
 import { RecipeEditor, RecipeLibrary } from "./recipe-library";
 import {
   ExpiryBadge,
@@ -107,6 +109,7 @@ const navigation = [
 ] as const;
 const inventoryNavigation = [
   ["", "Stock overview"],
+  ["ingredients", "Ingredients"],
   ["storage-expiry", "Storage & expiry"],
   ["movements", "Movement history"],
 ] as const;
@@ -1145,9 +1148,10 @@ export function OrderTable({ orders }: { orders: Order[] }) {
   );
 }
 function Orders() {
-  const { s, enquiries, run, href, busy } = useOps();
+  const { s, enquiries, run, href, busy, role } = useOps();
   const [error, setError] = useState(""),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [creatingOrder, setCreatingOrder] = useState(false);
   return (
     <>
       <UpcomingVenueResearch />
@@ -1197,7 +1201,12 @@ function Orders() {
       <Panel
         title="Orders"
         action={
-          <Field label="Find an order" value={query} onChange={setQuery} />
+          <div className="inline-actions">
+            <Field label="Find an order" value={query} onChange={setQuery} />
+            {can(role, "orders") ? (
+              <Add onClick={() => setCreatingOrder(true)}>New order</Add>
+            ) : null}
+          </div>
         }
       >
         <OrderTable
@@ -1208,6 +1217,11 @@ function Orders() {
           )}
         />
       </Panel>
+      <OrderFormDialog
+        open={creatingOrder}
+        order={null}
+        onClose={() => setCreatingOrder(false)}
+      />
     </>
   );
 }
@@ -1251,10 +1265,12 @@ export function stockEditor(
       {
         key: "ingredientId",
         label: "Ingredient",
-        options: s.ingredients.map((i) => ({
-          value: i.id,
-          label: `${i.name} (${i.unit})`,
-        })),
+        options: s.ingredients
+          .filter((i) => !i.archived || i.id === purchase?.ingredientId)
+          .map((i) => ({
+            value: i.id,
+            label: `${i.name} (${i.unit})`,
+          })),
       },
       {
         key: "quantity",
@@ -1301,10 +1317,11 @@ export function stockEditor(
     },
   };
 }
-type InventoryView = "overview" | "storage-expiry" | "movements";
+type InventoryView = "overview" | "ingredients" | "storage-expiry" | "movements";
 const storageLocations = ["fridge", "freezer", "ambient"] as const;
 
 function Inventory({ view }: { view: InventoryView }) {
+  if (view === "ingredients") return <IngredientsRegister />;
   if (view === "storage-expiry") return <StorageExpiryRegister />;
   if (view === "movements") return <MovementHistory />;
   return <StockOverview />;
@@ -1768,18 +1785,22 @@ function Suppliers() {
                   {
                     key: "supplierId",
                     label: "Supplier",
-                    options: s.suppliers.map((x) => ({
-                      value: x.id,
-                      label: x.name,
-                    })),
+                    options: s.suppliers
+                      .filter((x) => !x.archived)
+                      .map((x) => ({
+                        value: x.id,
+                        label: x.name,
+                      })),
                   },
                   {
                     key: "ingredientId",
                     label: "Ingredient",
-                    options: s.ingredients.map((x) => ({
-                      value: x.id,
-                      label: `${x.name} (${x.unit})`,
-                    })),
+                    options: s.ingredients
+                      .filter((x) => !x.archived)
+                      .map((x) => ({
+                        value: x.id,
+                        label: `${x.name} (${x.unit})`,
+                      })),
                   },
                   {
                     key: "quantity",
@@ -1841,10 +1862,12 @@ function Suppliers() {
                   {
                     key: "supplierId",
                     label: "Supplier",
-                    options: s.suppliers.map((x) => ({
-                      value: x.id,
-                      label: x.name,
-                    })),
+                    options: s.suppliers
+                      .filter((x) => !x.archived)
+                      .map((x) => ({
+                        value: x.id,
+                        label: x.name,
+                      })),
                   },
                   {
                     key: "message",

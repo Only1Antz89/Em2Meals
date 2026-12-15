@@ -190,10 +190,10 @@ export function NewIngredientForm({
         <Pick label="Category" value={draft.category || "other"} options={categories.map((category) => ({ value: category, label: category }))} onChange={(category) => set({ category: category as Category })} />
         <Pick label="Bought by" value={draft.unit} options={(["g", "ml", "each"] as const).map((unit) => ({ value: unit, label: unitLabels[unit] }))} onChange={(unit) => set({ unit: unit as Ingredient["unit"], packQuantity: unit === "each" ? 1 : draft.packQuantity })} />
         <Field label={`Pack size (${draft.unit})`} type="number" min="0" step="any" required value={draft.packQuantity || ""} onChange={(value) => set({ packQuantity: Number(value) })} />
-        <Field label="Pack cost (£)" type="number" min="0" step="0.01" value={packCost} onChange={setPackCost} />
+        <Field label="Pack cost (£)" type="number" min="0" step="0.01" placeholder="e.g. 2.50" value={packCost} onChange={setPackCost} />
         <Field label="Allergens" value={draft.allergens} onChange={(allergens) => set({ allergens })} />
       </div>
-      {!packCost.trim() ? <p className="new-ingredient-hint">Add a pack cost to include it in the recipe costing. You can leave it blank and add it later.</p> : null}
+      {!packCost.trim() ? <p className="new-ingredient-hint">Add a pack cost so recipe and quote costing is complete. You can also set it later under Inventory → Ingredients.</p> : null}
       {error ? <p className="new-ingredient-error" role="alert">{error}</p> : null}
       <div className="new-ingredient-actions">
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>Cancel</Button>

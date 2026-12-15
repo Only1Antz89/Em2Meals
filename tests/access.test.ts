@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resetDB, signInAs, env } from "./runtime-fixture";
+import { resetDB, signInAs } from "./runtime-fixture";
 import { accountCalls } from "./em2-accounts-stub";
 import { emptyState, type State } from "../lib/domain";
 import { commitState, loadState } from "../lib/server";

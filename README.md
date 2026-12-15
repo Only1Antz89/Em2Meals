@@ -13,6 +13,8 @@ npm run db:migrate
 npm run dev
 ```
 
+Password sign-in keeps its accounts in separate `em2_auth_*` tables that Better Auth manages. With `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `DATABASE_URL` set, `npm run auth:plan` shows any pending changes to those tables and `npm run auth:migrate` applies them. Both refuse to touch any other table.
+
 Open the URL printed by the server. `/admin` enters owner sign-in and opens the workspace assigned to the verified login. Live and sample cannot be switched by URL. Development demo authentication is sample-only; standalone Vercel always uses EM² password. Public enquiries remain in the live workspace. Sample email sending and file uploads are disabled. See [the owner rollout checklist](docs/owner-rollout.md).
 
 ## Verify

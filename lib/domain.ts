@@ -555,11 +555,7 @@ export const enquirySchema = z
     "Event date must not be in the past",
   );
 export function recipeCost(s: State, r: Recipe) {
-  return r.lines.reduce((sum, l) => {
-    const i = s.ingredients.find((x) => x.id === l.ingredientId);
-    if (!i) throw Error("Ingredient is missing");
-    return sum + ((l.quantity / i.yield) * i.packCost) / i.packQuantity;
-  }, 0);
+  return recipeCostSummary(s, r).cost;
 }
 export function recipeCurrentCost(s: State, r: Recipe) {
   return recipeCostSummary(s, r).cost;
@@ -748,11 +744,14 @@ export function snapshot(s: State, o: Order) {
     const r = s.recipes.find((x) => x.id === item.recipeId)!;
     const lines = r.lines.map((l) => {
       const i = s.ingredients.find((x) => x.id === l.ingredientId)!;
+      // Same price the recipe and the order estimate showed (last purchase,
+      // preferred supplier, accepted estimate, then catalogue pack price).
+      const unitCost = ingredientPrice(s, i.id).unitCost;
       return {
         ingredientId: i.id,
         name: i.name,
         quantity: l.quantity / i.yield,
-        cost: ((l.quantity / i.yield) * i.packCost) / i.packQuantity,
+        cost: unitCost == null ? 0 : (l.quantity / i.yield) * unitCost,
       };
     });
     return {

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-import { CheckCircle2, Circle, Copy, KeyRound, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Circle, KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Pick } from "@/components/form-controls";
 import { GridTable, Panel, Tag } from "./admin-client";

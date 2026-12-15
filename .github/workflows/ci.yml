@@ -55,6 +55,8 @@ jobs:
       - name: Start the app on Postgres
         env:
           AUTH_MODE: demo
+          # Lets this production build run in demo mode for the smoke test.
+          EM2_CI_DEMO: "1"
           NODE_OPTIONS: --import ./tests/postgres-preload.mjs
         run: |
           npx next start -p 5173 > next.log 2>&1 &

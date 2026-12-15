@@ -8627,3 +8627,28 @@ a.owner-account {
     grid-template-columns: 1fr;
   }
 }
+
+/* Recipe editor: type to find or add an ingredient */
+.ingredient-picker { position: relative; }
+.ingredient-picker > label { font-size: 0.875rem; font-weight: 500; }
+.ingredient-picker-input { position: relative; display: flex; align-items: center; }
+.ingredient-picker-input svg { position: absolute; left: 11px; color: #758389; pointer-events: none; }
+.ingredient-picker-input input { width: 100%; padding: 0 10px 0 32px; border: 1px solid #d5dad5; outline: none; }
+.ingredient-picker-input input:focus-visible { border-color: #2f5d50; box-shadow: 0 0 0 3px #2f5d5026; }
+.ingredient-picker-list { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; max-height: 290px; overflow-y: auto; list-style: none; border: 1px solid #dfe3de; border-radius: 6px; background: white; box-shadow: 0 12px 30px #1d2b2a24; min-width: 240px; }
+.ingredient-picker-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 7px 10px; border-radius: 4px; cursor: pointer; font-size: .8rem; }
+.ingredient-picker-list li small { color: #758389; font-size: .7rem; text-transform: capitalize; white-space: nowrap; }
+.ingredient-picker-list li.active { background: #eef3ef; }
+.ingredient-picker-list li.create { justify-content: flex-start; color: #2f5d50; border-top: 1px solid #edf0ec; }
+.ingredient-picker-list li.empty { cursor: default; color: #758389; }
+.new-ingredient-form { grid-column: 1 / -1; padding: 12px; border: 1px dashed #b9c8bf; border-radius: 6px; background: #f7faf7; }
+.new-ingredient-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.new-ingredient-heading strong { font-size: .85rem; }
+.new-ingredient-heading span,.new-ingredient-hint { color: #6c797d; font-size: .72rem; }
+.new-ingredient-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.new-ingredient-hint,.new-ingredient-error { margin: 8px 0 0; }
+.new-ingredient-error { color: #b42318; font-size: .75rem; }
+.new-ingredient-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+@media (max-width: 1100px) { .new-ingredient-form { grid-row: auto; } }
+@media (max-width: 700px) { .new-ingredient-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .new-ingredient-grid { grid-template-columns: 1fr; } }

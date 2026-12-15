@@ -89,25 +89,16 @@ const invalid = await request("/api/enquiries", {
 });
 assert.equal(invalid.status, 400);
 console.log("PASS: enquiry persistence, validation and duplicate protection");
+// Demo mode only ever opens the disposable sample workspace; the live
+// workspace (real customers and website enquiries) needs a real sign-in.
 const live = await request("/api/admin/state?mode=live");
-assert.equal(live.status, 200);
-const enq = live.json.enquiries.find(
-  (e) => e.details.requests === "Pilot smoke fixture",
-);
-assert.equal(enq.details.requirements[0].reviewed, false);
-assert.equal(enq.details.requirements[0].meal, "");
-const imported = live.json.state.orders.filter(o=>o.enquiryId===enq.id);
-assert.equal(imported.length,1);
-assert.equal(imported[0].status,"enquiry");
-assert.ok(live.json.state.customers.some(c=>c.id===imported[0].customerId));
-assert.equal(imported[0].reservations.length,0);
+assert.equal(live.status, 403);
+console.log("PASS: demo access cannot open the live workspace");
 const sample = await request("/api/admin/state?mode=sample");
 assert.equal(sample.status, 200);
 assert.equal(sample.json.enquiries.length, 0);
 assert.ok(sample.json.state.orders.length >= 2);
-console.log(
-  "PASS: guest review cannot be pre-approved by submission; sample records isolated",
-);
+console.log("PASS: sample records are isolated from website enquiries");
 const cmd = {
   mode: "sample",
   revision: sample.json.revision,
@@ -161,13 +152,15 @@ for (const [path, payload] of [
     },
   ],
   ["places", { query: "London meeting venue" }],
-  ["send", { draftId: "missing", confirm: true }],
 ]) {
   const r = await request("/api/admin/" + path, { mode: "sample", ...payload });
   // AutoSous reports a missing setup as 503 (service unavailable).
   assert.ok([400, 503].includes(r.status), `${path}: ${r.status}`);
   assert.match(r.json.error, /setup required/i);
 }
+// Demo identities may never send real email.
+const send = await request("/api/admin/send", { mode: "sample", draftId: "missing", confirm: true });
+assert.equal(send.status, 403);
 console.log(
-  "PASS: unconfigured integrations fail clearly without losing records",
+  "PASS: unconfigured integrations fail clearly without losing records; demo cannot send email",
 );

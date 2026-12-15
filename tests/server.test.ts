@@ -1082,6 +1082,9 @@ test("Vercel refuses demo auth and uses password accounts", async () => {
   try {
     process.env.VERCEL = "1"; process.env.AUTH_MODE = "demo";
     assert.equal(authMode(), "password");
+    process.env.EM2_CI_DEMO = "1";
+    assert.equal(authMode(), "password", "the CI demo switch never applies on Vercel");
+    delete process.env.EM2_CI_DEMO;
     delete process.env.AUTH_MODE;
     assert.equal(authMode(), "password");
   } finally {

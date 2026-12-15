@@ -5,6 +5,7 @@ import {
   recipeCost,
   recipeCostSummary,
   recipeCurrentCost,
+  snapshot,
   orderCostSummary,
   ingredientPrice,
   normaliseRecipeMeasurement,
@@ -205,6 +206,28 @@ test("cost snapshots survive supplier changes", () => {
     packCost: 50000,
   });
   assert.equal(changed.orders[0].costSnapshot!.total, original);
+});
+test("confirmed cost snapshot uses the same prices as the estimate", () => {
+  const s = sampleState();
+  const order = s.orders.find((o) => o.costSnapshot)!;
+  // An ingredient priced only through a supplier option, not the catalogue.
+  const ingredientId = order.costSnapshot!.items[0].lines[0].ingredientId;
+  const ingredient = s.ingredients.find((i) => i.id === ingredientId)!;
+  const repriced = structuredClone(s);
+  const target = repriced.ingredients.find((i) => i.id === ingredientId)!;
+  target.packCost = 0;
+  repriced.purchases = repriced.purchases.filter((p) => p.ingredientId !== ingredientId);
+  delete target.onlineEstimate;
+  repriced.offerings = repriced.offerings
+    .filter((o) => o.ingredientId !== ingredientId)
+    .concat({ id: "offer-test", ingredientId, supplierId: repriced.suppliers[0].id, preferred: true, packQuantity: ingredient.packQuantity, packCost: 1000, vatRate: null, priceMode: "exclusive" });
+  const fresh = snapshot(repriced, order);
+  const line = fresh.items[0].lines.find((l) => l.ingredientId === ingredientId)!;
+  assert.ok(line.cost > 0, "supplier-priced ingredient must not cost £0");
+  assert.equal(
+    fresh.items[0].unitCost,
+    Math.round(recipeCurrentCost(repriced, repriced.recipes.find((r) => r.id === order.items[0].recipeId)!)),
+  );
 });
 test("shortage prevents preparation and repeated consumption", () => {
   const s = sampleState();

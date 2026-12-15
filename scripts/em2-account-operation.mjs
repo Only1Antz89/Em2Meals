@@ -13,7 +13,8 @@ const { auth, pool }=em2Accounts();
 try {
   if (action === "plan" || action === "migrate") {
     const migration=await getMigrations(auth.options);
-    const sql=await migration.compileMigrations();
+    // Better Auth compiles an up-to-date schema to a bare ";", which is not a change.
+    const sql=(await migration.compileMigrations()).replace(/^[\s;]+$/, "");
     if (sql.trim() && (!/em2_auth_/i.test(sql) || /drop\s|truncate\s|workspaces|team_members/i.test(sql)))
       throw Error("Refusing non-auth schema changes");
     if (action === "plan") console.log(sql || "EM² account schema is current");

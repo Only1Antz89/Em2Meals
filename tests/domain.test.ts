@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   applyCommand,
   recipeCost,
+  recipeCostSummary,
   recipeCurrentCost,
+  orderCostSummary,
   ingredientPrice,
   normaliseRecipeMeasurement,
   fuelCost,
@@ -1329,4 +1331,237 @@ test("staff assignments cost labour by the hour and flow into job profit", async
   assert.throws(() => act(s, "shift", { staffId: assistant, date: today(), status: "planned" }), /hours/);
   s = act(s, "shift-remove", { id: shift.id });
   assert.equal(s.finance.some((f) => f.shiftId === shift.id), false);
+});
+test("ingredient edit updates fields, preserves metadata, resets open allergy review and blocks confirmed-order allergen changes", () => {
+  let s = emptyState();
+  s = act(s, "recipe-save", {
+    recipe: {
+      id: "r-milk",
+      name: "Brioche",
+      variant: "Classic",
+      status: "active",
+      lines: [{ ingredientId: "ing-butter", quantity: 50, displayQuantity: 50, displayUnit: "g", conversionConfirmed: true }],
+    },
+    ingredients: [
+      {
+        id: "ing-butter",
+        name: "Butter",
+        category: "dairy",
+        unit: "g",
+        packQuantity: 250,
+        packCost: 220,
+        yield: 1,
+        allergens: "Milk",
+        supplierId: "",
+        threshold: 500,
+        onlineEstimate: {
+          packQuantity: 250,
+          packCost: 220,
+          sourceTitle: "Grocer",
+          sourceUrl: "https://example.com/butter",
+          researchedAt: "2026-12-01T10:00:00.000Z",
+          acceptedAt: "2026-12-01T10:05:00.000Z",
+        },
+      },
+    ],
+  });
+  s = act(s, "ingredient-archive", { id: "ing-butter", archived: true });
+  // Direct order without enquiryId creates both order and customer.
+  s = act(s, "order", {
+    details: {
+      service: "private",
+      eventType: "Dinner",
+      attendees: 10,
+      date: today(),
+      eventTime: "19:00",
+      arrivalTime: "18:00",
+      requests: "",
+      dietary: "",
+      requirements: [],
+      name: "Sam",
+      company: "",
+      email: "sam@example.com",
+      phone: "07700900123",
+      venue: "Home",
+      address: "10 High St",
+      postcode: "SW1A 1AA",
+      access: "",
+      unknownDetails: "",
+    },
+    items: [{ recipeId: "r-milk", quantity: 10 }],
+  });
+  assert.equal(s.orders.length, 1);
+  assert.equal(s.customers.length, 1);
+  assert.equal(s.orders[0].enquiryId, undefined);
+  s = act(s, "allergy-review", { orderId: s.orders[0].id, requirements: [] });
+  assert.equal(s.orders[0].allergyReviewed, true);
+
+  // Editing ingredient updates price, preserves onlineEstimate & archived, and resets allergyReviewed on open orders.
+  s = act(s, "ingredient", {
+    ...s.ingredients[0],
+    packCost: 260,
+    allergens: "Milk, Soy",
+  });
+  const edited = s.ingredients.find((i) => i.id === "ing-butter")!;
+  assert.equal(edited.packCost, 260);
+  assert.equal(edited.allergens, "Milk, Soy");
+  assert.equal(edited.archived, true);
+  assert.equal(edited.onlineEstimate?.sourceTitle, "Grocer");
+  assert.equal(s.orders[0].allergyReviewed, false);
+
+  // Confirm the order and verify allergen/yield/unit edits are blocked.
+  s = act(s, "allergy-review", { orderId: s.orders[0].id, requirements: [] });
+  s = act(s, "quote", { orderId: s.orders[0].id, net: 20000, notes: "Quote" });
+  s = act(s, "stage", { orderId: s.orders[0].id, status: "confirmed" });
+  assert.throws(
+    () => act(s, "ingredient", { ...edited, allergens: "None" }),
+    /confirmed order/,
+  );
+  assert.throws(
+    () => act(s, "ingredient", { ...edited, unit: "ml" }),
+    /confirmed order/,
+  );
+  assert.throws(
+    () => act(s, "ingredient", { ...edited, yield: 0.8 }),
+    /confirmed order/,
+  );
+});
+test("archive commands toggle archived state and block newly archived recipes on orders", () => {
+  let s = emptyState();
+  s = act(s, "supplier", {
+    id: "sup-1",
+    name: "Local Farms",
+    email: "orders@localfarms.example",
+    phone: "01234567890",
+    deliveryCharge: 0,
+    minimumOrder: 0,
+    leadDays: 2,
+    notes: "",
+  });
+  s = act(s, "ingredient", {
+    id: "ing-1",
+    name: "Flour",
+    unit: "g",
+    packQuantity: 1000,
+    packCost: 150,
+    yield: 1,
+    allergens: "Gluten",
+    supplierId: "sup-1",
+    threshold: 0,
+  });
+  s = act(s, "recipe", {
+    id: "rec-1",
+    name: "Sourdough",
+    variant: "Loaf",
+    status: "active",
+    lines: [{ ingredientId: "ing-1", quantity: 500, displayQuantity: 500, displayUnit: "g", conversionConfirmed: true }],
+  });
+  s = act(s, "ingredient-archive", { id: "ing-1", archived: true });
+  s = act(s, "recipe-archive", { id: "rec-1", archived: true });
+  s = act(s, "supplier-archive", { id: "sup-1", archived: true });
+  assert.equal(s.ingredients[0].archived, true);
+  assert.equal(s.recipes[0].archived, true);
+  assert.equal(s.suppliers[0].archived, true);
+
+  assert.throws(
+    () =>
+      act(s, "order", {
+        details: {
+          service: "private",
+          eventType: "Lunch",
+          attendees: 4,
+          date: today(),
+          eventTime: "12:00",
+          arrivalTime: "11:30",
+          requests: "",
+          dietary: "",
+          requirements: [],
+          name: "Alex",
+          company: "",
+          email: "alex@example.com",
+          phone: "07700900456",
+          venue: "Studio",
+          address: "20 Park Rd",
+          postcode: "E1 1AA",
+          access: "",
+          unknownDetails: "",
+        },
+        items: [{ recipeId: "rec-1", quantity: 4 }],
+      }),
+    /archived/,
+  );
+
+  s = act(s, "ingredient-archive", { id: "ing-1", archived: false });
+  s = act(s, "recipe-archive", { id: "rec-1", archived: false });
+  s = act(s, "supplier-archive", { id: "sup-1", archived: false });
+  assert.equal(s.ingredients[0].archived, false);
+  assert.equal(s.recipes[0].archived, false);
+  assert.equal(s.suppliers[0].archived, false);
+});
+test("recipeCostSummary and orderCostSummary report missing ingredient prices", () => {
+  let s = emptyState();
+  s = act(s, "ingredient", {
+    id: "ing-priced",
+    name: "Olive Oil",
+    unit: "ml",
+    packQuantity: 1000,
+    packCost: 800,
+    yield: 1,
+    allergens: "",
+    supplierId: "",
+    threshold: 0,
+  });
+  s = act(s, "ingredient", {
+    id: "ing-unpriced",
+    name: "Truffle Salt",
+    unit: "g",
+    packQuantity: 100,
+    packCost: 0,
+    yield: 1,
+    allergens: "",
+    supplierId: "",
+    threshold: 0,
+  });
+  s = act(s, "recipe", {
+    id: "rec-truffle",
+    name: "Truffle Fries",
+    variant: "Side",
+    status: "active",
+    lines: [
+      { ingredientId: "ing-priced", quantity: 50, displayQuantity: 50, displayUnit: "ml", conversionConfirmed: true },
+      { ingredientId: "ing-unpriced", quantity: 5, displayQuantity: 5, displayUnit: "g", conversionConfirmed: true },
+    ],
+  });
+  const rSummary = recipeCostSummary(s, s.recipes[0]);
+  assert.equal(Math.round(rSummary.cost), 40);
+  assert.equal(rSummary.missingPriceCount, 1);
+  assert.deepEqual(rSummary.missingIngredients.map((i) => i.name), ["Truffle Salt"]);
+
+  s = act(s, "order", {
+    details: {
+      service: "corporate",
+      eventType: "Reception",
+      attendees: 20,
+      date: today(),
+      eventTime: "18:00",
+      arrivalTime: "17:00",
+      requests: "",
+      dietary: "",
+      requirements: [],
+      name: "Pat",
+      company: "Acme",
+      email: "pat@acme.example",
+      phone: "07700900999",
+      venue: "Office",
+      address: "1 Fleet St",
+      postcode: "EC4A 2AB",
+      access: "",
+      unknownDetails: "",
+    },
+    items: [{ recipeId: "rec-truffle", quantity: 10 }],
+  });
+  const oSummary = orderCostSummary(s, s.orders[0]);
+  assert.equal(oSummary.cost, 400);
+  assert.equal(oSummary.missingPriceCount, 1);
+  assert.deepEqual(oSummary.missingIngredientNames, ["Truffle Salt"]);
 });

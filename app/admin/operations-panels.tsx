@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { Field } from "@/components/form-controls";
 import { VenueSearch } from "@/components/venue-search";
-import { money, today, available, type Order, type State } from "@/lib/domain";
+import {
+  money,
+  today,
+  available,
+  ingredientAvailable,
+  type Order,
+  type State,
+} from "@/lib/domain";
+import { can } from "@/lib/access";
 import {
   expiryStatus,
   shortage,
@@ -66,7 +74,9 @@ export function StockSummary() {
           "Incoming",
           "To purchase",
         ]}
-        rows={s.ingredients.map((i) => {
+        rows={s.ingredients
+          .filter((i) => !i.archived || ingredientAvailable(s, i.id) > 0)
+          .map((i) => {
           const batches = s.batches.filter((b) => b.ingredientId === i.id);
           const unit = (q: number) => `${+q.toFixed(2)} ${i.unit}`;
           return [
@@ -194,10 +204,12 @@ export function OrderStock({ order: o }: { order: Order }) {
                     {
                       key: "ingredientId",
                       label: "Ingredient",
-                      options: s.ingredients.map((i) => ({
-                        value: i.id,
-                        label: `${i.name} (${i.unit})`,
-                      })),
+                      options: s.ingredients
+                        .filter((i) => !i.archived)
+                        .map((i) => ({
+                          value: i.id,
+                          label: `${i.name} (${i.unit})`,
+                        })),
                     },
                     {
                       key: "quantity",
@@ -696,7 +708,9 @@ export function SupplierInsights({
   selectedSupplierId?: string;
   onSelectSupplier?: (supplierId: string) => void;
 }) {
-  const { s, api, run, open, busy } = useOps();
+  const { s, api, run, open, busy, role } = useOps();
+  const canFinance = can(role, "finance");
+  const [showArchived, setShowArchived] = useState(false);
   const [result, setResult] = useState<{
       supplierId: string;
       research: Research;
@@ -705,9 +719,21 @@ export function SupplierInsights({
     } | null>(null),
     [error, setError] = useState("");
   const buying = proposals(s);
+  const visibleSuppliers = s.suppliers.filter((sup) => showArchived || !sup.archived);
   const selectedSupplier = selectedSupplierId
     ? s.suppliers.find((supplier) => supplier.id === selectedSupplierId)
     : undefined;
+  async function toggleArchive(supplier: SupplierRecord) {
+    setError("");
+    try {
+      await run("supplier-archive", {
+        id: supplier.id,
+        archived: !supplier.archived,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   if (section === "overview" && selectedSupplier) {
     const supplier = selectedSupplier;
@@ -749,13 +775,32 @@ export function SupplierInsights({
             <ArrowLeft size={16} />
             All suppliers
           </Button>
-          {onEditSupplier && (
-            <Button variant="outline" onClick={() => onEditSupplier(supplier)}>
-              Edit supplier
-            </Button>
-          )}
+          <div className="inline-actions">
+            {onEditSupplier && (
+              <Button variant="outline" onClick={() => onEditSupplier(supplier)}>
+                Edit supplier
+              </Button>
+            )}
+            {canFinance && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void toggleArchive(supplier)}
+              >
+                {supplier.archived ? "Restore" : "Archive"}
+              </Button>
+            )}
+          </div>
         </div>
-        <Panel title={supplier.name}>
+        {error && (
+          <p role="alert" className="error-message">
+            {error}
+          </p>
+        )}
+        <Panel
+          title={supplier.name}
+          action={supplier.archived ? <Tag>Archived</Tag> : undefined}
+        >
           <div className="supplier-profile">
             <SupplierMark supplier={supplier} />
             <div>
@@ -865,13 +910,23 @@ export function SupplierInsights({
       <Panel
         title="Supplier overview"
         action={
-          onAddSupplier ? (
-            <Button onClick={onAddSupplier}>Add supplier</Button>
-          ) : undefined
+          <div className="inline-actions">
+            <Button
+              type="button"
+              variant={showArchived ? "secondary" : "outline"}
+              aria-pressed={showArchived}
+              onClick={() => setShowArchived((v) => !v)}
+            >
+              Show archived
+            </Button>
+            {onAddSupplier ? (
+              <Button onClick={onAddSupplier}>Add supplier</Button>
+            ) : null}
+          </div>
         }
       >
         <div className="supplier-grid">
-          {s.suppliers.map((sup) => {
+          {visibleSuppliers.map((sup) => {
             const websiteLabel = websiteHost(sup.website);
             const purchases = s.purchases
               .filter((p) => p.supplierId === sup.id)
@@ -903,6 +958,12 @@ export function SupplierInsights({
                       >
                         {sup.name}
                       </button>
+                      {sup.archived ? (
+                        <>
+                          {" "}
+                          <Tag>Archived</Tag>
+                        </>
+                      ) : null}
                     </h3>
                     {sup.website && websiteLabel ? (
                       <a href={sup.website} target="_blank" rel="noreferrer">
@@ -919,16 +980,28 @@ export function SupplierInsights({
                       </span>
                     ) : null}
                   </div>
-                  {onEditSupplier && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Edit ${sup.name}`}
-                      onClick={() => onEditSupplier(sup)}
-                    >
-                      Edit
-                    </Button>
-                  )}
+                  <div className="inline-actions">
+                    {onEditSupplier && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Edit ${sup.name}`}
+                        onClick={() => onEditSupplier(sup)}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {canFinance && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void toggleArchive(sup)}
+                      >
+                        {sup.archived ? "Restore" : "Archive"}
+                      </Button>
+                    )}
+                  </div>
                 </header>
                 <dl className="supplier-facts">
                   <div>
@@ -989,9 +1062,11 @@ export function SupplierInsights({
               </article>
             );
           })}
-          {!s.suppliers.length && (
+          {!visibleSuppliers.length && (
             <div className="empty-state">
-              Add your first supplier to track terms, ingredients and orders.
+              {s.suppliers.length
+                ? "All suppliers are archived. Toggle Show archived to view or restore them."
+                : "Add your first supplier to track terms, ingredients and orders."}
             </div>
           )}
         </div>
@@ -1041,7 +1116,20 @@ export function SupplierInsights({
       )}
       {section === "options" && (
       <>
-      <Panel title="Supplier terms">
+      <Panel
+        title="Supplier terms"
+        action={
+          <Button
+            type="button"
+            variant={showArchived ? "secondary" : "outline"}
+            size="sm"
+            aria-pressed={showArchived}
+            onClick={() => setShowArchived((v) => !v)}
+          >
+            Show archived
+          </Button>
+        }
+      >
         <GridTable
           heads={[
             "Supplier",
@@ -1051,8 +1139,16 @@ export function SupplierInsights({
             "Contact",
             "",
           ]}
-          rows={s.suppliers.map((supplier) => [
-            supplier.name,
+          rows={visibleSuppliers.map((supplier) => [
+            <span key="name">
+              {supplier.name}
+              {supplier.archived ? (
+                <>
+                  {" "}
+                  <Tag>Archived</Tag>
+                </>
+              ) : null}
+            </span>,
             money(supplier.deliveryCharge),
             money(supplier.minimumOrder),
             `${supplier.leadDays} ${supplier.leadDays === 1 ? "day" : "days"}`,
@@ -1060,18 +1156,28 @@ export function SupplierInsights({
               {supplier.email}
               <small className="subtext">{supplier.phone}</small>
             </span>,
-            onEditSupplier ? (
-              <Button
-                key="edit"
-                size="sm"
-                variant="outline"
-                onClick={() => onEditSupplier(supplier)}
-              >
-                Edit
-              </Button>
-            ) : (
-              "—"
-            ),
+            <div key="actions" className="inline-actions">
+              {onEditSupplier ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onEditSupplier(supplier)}
+                >
+                  Edit
+                </Button>
+              ) : null}
+              {canFinance ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void toggleArchive(supplier)}
+                >
+                  {supplier.archived ? "Restore" : "Archive"}
+                </Button>
+              ) : null}
+              {!onEditSupplier && !canFinance ? "—" : null}
+            </div>,
           ])}
         />
       </Panel>
@@ -1132,15 +1238,19 @@ export function SupplierInsights({
         {
           key: "ingredientId",
           label: "Ingredient",
-          options: s.ingredients.map((i) => ({
-            value: i.id,
-            label: `${i.name} (${i.unit})`,
-          })),
+          options: s.ingredients
+            .filter((i) => !i.archived || i.id === o?.ingredientId)
+            .map((i) => ({
+              value: i.id,
+              label: `${i.name} (${i.unit})`,
+            })),
         },
         {
           key: "supplierId",
           label: "Supplier",
-          options: s.suppliers.map((x) => ({ value: x.id, label: x.name })),
+          options: s.suppliers
+            .filter((x) => !x.archived || x.id === o?.supplierId)
+            .map((x) => ({ value: x.id, label: x.name })),
         },
         {
           key: "packQuantity",

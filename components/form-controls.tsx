@@ -61,7 +61,9 @@ export function Field({
   required = false,
   wide = false,
   min,
+  max,
   step,
+  placeholder,
 }: {
   label: string;
   value: string | number;
@@ -70,7 +72,9 @@ export function Field({
   required?: boolean;
   wide?: boolean;
   min?: string | number;
+  max?: string | number;
   step?: string | number;
+  placeholder?: string;
 }) {
   return (
     <label className={"field " + (wide ? "wide" : "")}>
@@ -85,7 +89,9 @@ export function Field({
         onChange={(e) => onChange(e.target.value)}
         required={required}
         min={min}
+        max={max}
         step={step}
+        placeholder={placeholder}
       />
     </label>
   );

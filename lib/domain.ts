@@ -74,6 +74,7 @@ export type Ingredient = {
   allergens: string;
   supplierId: string;
   threshold: number;
+  archived?: boolean;
   onlineEstimate?: {
     packQuantity: number;
     packCost: number;
@@ -113,6 +114,7 @@ export type Recipe = {
   createdAt?: string;
   instructions?: string;
   status?: "draft" | "active";
+  archived?: boolean;
   lines: RecipeLine[];
 };
 export type Attendee = {
@@ -339,6 +341,7 @@ export type State = OperationsState & {
     leadDays: number;
     notes: string;
     comms: { at: string; message: string }[];
+    archived?: boolean;
   }[];
   purchases: {
     orderIds?: string[];
@@ -559,14 +562,45 @@ export function recipeCost(s: State, r: Recipe) {
   }, 0);
 }
 export function recipeCurrentCost(s: State, r: Recipe) {
-  return r.lines.reduce((sum, line) => {
+  return recipeCostSummary(s, r).cost;
+}
+export function recipeCostSummary(s: State, r: Recipe) {
+  let cost = 0;
+  const missingIngredients: Ingredient[] = [];
+  for (const line of r.lines) {
     const ingredient = s.ingredients.find((item) => item.id === line.ingredientId);
     if (!ingredient) throw Error("Ingredient is missing");
     const price = ingredientPrice(s, ingredient.id);
-    return price.unitCost == null
-      ? sum
-      : sum + (line.quantity / ingredient.yield) * price.unitCost;
-  }, 0);
+    if (price.unitCost == null) {
+      if (!missingIngredients.some((item) => item.id === ingredient.id))
+        missingIngredients.push(ingredient);
+    } else {
+      cost += (line.quantity / ingredient.yield) * price.unitCost;
+    }
+  }
+  return {
+    cost,
+    missingPriceCount: missingIngredients.length,
+    missingIngredients,
+  };
+}
+export function orderCostSummary(s: State, o: Order) {
+  let cost = 0;
+  const missing = new Map<string, string>();
+  for (const item of o.items) {
+    const recipe = s.recipes.find((r) => r.id === item.recipeId);
+    if (!recipe) continue;
+    const summary = recipeCostSummary(s, recipe);
+    cost += Math.round(summary.cost) * item.quantity;
+    for (const ingredient of summary.missingIngredients)
+      missing.set(ingredient.id, ingredient.name);
+  }
+  const missingIngredientNames = [...missing.values()];
+  return {
+    cost,
+    missingPriceCount: missingIngredientNames.length,
+    missingIngredientNames,
+  };
 }
 export function normaliseRecipeMeasurement(
   quantity: number,
@@ -927,6 +961,9 @@ export function applyCommand(
         "Create a new variant while this recipe has active confirmed orders",
       );
     const id = input.id || uid();
+    const old = input.id
+      ? s.recipes.find((recipe) => recipe.id === input.id)
+      : undefined;
     const recipe: Recipe = {
       ...input,
       id,
@@ -934,6 +971,7 @@ export function applyCommand(
       instructions: input.instructions || "",
       status: input.status || "active",
       collections: input.collections || [],
+      archived: old?.archived,
     };
     s.recipes = s.recipes.filter((item) => item.id !== id).concat(recipe);
     for (const order of s.orders.filter(
@@ -982,6 +1020,7 @@ export function applyCommand(
           allergens: short,
           supplierId: short,
           threshold: nonnegative,
+          archived: z.boolean().optional(),
         })
         .parse(p);
       if (v.supplierId && !s.suppliers.some((x) => x.id === v.supplierId))
@@ -1014,7 +1053,12 @@ export function applyCommand(
       const id = v.id || uid();
       s.ingredients = s.ingredients
         .filter((x) => x.id !== id)
-        .concat({ ...v, id });
+        .concat({
+          ...old,
+          ...v,
+          id,
+          archived: v.archived ?? old?.archived,
+        });
       const preferred = s.offerings.find(
         (x) => x.ingredientId === id && x.preferred,
       );
@@ -1029,8 +1073,10 @@ export function applyCommand(
           vatRate: null,
           priceMode: "exclusive",
         });
+      else if (preferred && !v.supplierId) preferred.preferred = false;
       else if (
         preferred &&
+        v.supplierId &&
         (old?.packCost !== v.packCost ||
           old?.packQuantity !== v.packQuantity ||
           old?.supplierId !== v.supplierId)
@@ -1156,11 +1202,15 @@ export function applyCommand(
         items.some(
           (i) =>
             !s.recipes.some(
-              (r) => r.id === i.recipeId && (r.status || "active") === "active",
+              (r) =>
+                r.id === i.recipeId &&
+                (r.status || "active") === "active" &&
+                (!r.archived ||
+                  o?.items.some((existing) => existing.recipeId === i.recipeId)),
             ),
         )
       )
-        throw Error("Recipe not found or still in draft");
+        throw Error("Recipe not found, archived, or still in draft");
       if (p.enquiryId && s.orders.some((x) => x.enquiryId === p.enquiryId))
         throw Error("This enquiry already has an order");
       const cleanDetails = {
@@ -1469,7 +1519,7 @@ export function applyCommand(
         old = s.suppliers.find((x) => x.id === id);
       s.suppliers = s.suppliers
         .filter((x) => x.id !== id)
-        .concat({ ...v, id, comms: old?.comms || [] });
+        .concat({ ...v, id, comms: old?.comms || [], archived: old?.archived });
       target = id;
       break;
     }
@@ -1744,6 +1794,30 @@ export function applyCommand(
           at,
         }))
         .parse(p);
+      break;
+    }
+    case "ingredient-archive": {
+      const v = z.object({ id: short.min(1), archived: z.boolean() }).parse(p);
+      const item = s.ingredients.find((x) => x.id === v.id);
+      if (!item) throw Error("Ingredient not found");
+      item.archived = v.archived;
+      target = item.id;
+      break;
+    }
+    case "recipe-archive": {
+      const v = z.object({ id: short.min(1), archived: z.boolean() }).parse(p);
+      const item = s.recipes.find((x) => x.id === v.id);
+      if (!item) throw Error("Recipe not found");
+      item.archived = v.archived;
+      target = item.id;
+      break;
+    }
+    case "supplier-archive": {
+      const v = z.object({ id: short.min(1), archived: z.boolean() }).parse(p);
+      const item = s.suppliers.find((x) => x.id === v.id);
+      if (!item) throw Error("Supplier not found");
+      item.archived = v.archived;
+      target = item.id;
       break;
     }
     case "analysis": {
